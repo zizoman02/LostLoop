@@ -29,6 +29,8 @@ public class ReturnDependencyService {
     }
 
     public ClaimDTO claimFallback(Long id, Throwable ex) {
+        if (ex instanceof ResponseStatusException status) throw status;
+        if (ex instanceof IllegalArgumentException bad) throw bad;
         if (ex instanceof FeignException.NotFound) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Claim not found");
@@ -44,6 +46,8 @@ public class ReturnDependencyService {
     }
 
     public DeclarationDTO declarationFallback(Long id, Throwable ex) {
+        if (ex instanceof ResponseStatusException status) throw status;
+        if (ex instanceof IllegalArgumentException bad) throw bad;
         if (ex instanceof FeignException.NotFound) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Declaration not found");

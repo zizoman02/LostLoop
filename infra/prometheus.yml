@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+- job_name: lostloop
+  metrics_path: /actuator/prometheus
+  static_configs:
+  - targets:
+    - declaration-service:8081
+    - claim-service:8084
+    - matching-service:8082
+    - return-service:8083
+    - gateway:9000

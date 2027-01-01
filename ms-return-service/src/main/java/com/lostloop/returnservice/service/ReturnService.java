@@ -11,20 +11,31 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
+import java.util.Map;
+import java.util.UUID;
+import com.lostloop.returnservice.security.Actor;
+import com.lostloop.returnservice.events.OutboxEvent;
+import com.lostloop.returnservice.events.OutboxRepository;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class ReturnService {
 
     private final ReturnRepository returnRepository;
     private final ReturnDependencyService dependencyService;
+    private final OutboxRepository outbox;
+    private final ObjectMapper json;
 
     public ReturnService(
             ReturnRepository returnRepository,
-            ReturnDependencyService dependencyService) {
+            ReturnDependencyService dependencyService,OutboxRepository outbox,ObjectMapper json) {
 
         this.returnRepository = returnRepository;
         this.dependencyService = dependencyService;
+        this.outbox=outbox;this.json=json;
     }
 
     // Create a return appointment
@@ -56,11 +67,16 @@ public class ReturnService {
                     HttpStatus.BAD_REQUEST, "Idempotency-Key is required");
         }
 
+        slot=slot.truncatedTo(ChronoUnit.MICROS);
+
         // Idempotency: return the existing result for the same request key
         var existingReturn = returnRepository.findByRequestKey(requestKey);
 
         if (existingReturn.isPresent()) {
-            return existingReturn.get();
+            var old=existingReturn.get();
+            if(!Objects.equals(old.getClaimId(),claimId) || !Objects.equals(old.getSlot(),slot) || !Objects.equals(old.getPointAccueil(),pointAccueil))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Idempotency-Key deja utilisee avec un autre contenu");
+            return old;
         }
 
         // Verify that the claim exists and has been accepted
@@ -73,7 +89,7 @@ public class ReturnService {
 
         if (!"ACCEPTEE".equalsIgnoreCase(claim.getDecision())) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+                    HttpStatus.CONFLICT,
                     "The claim must be accepted before arranging a return");
         }
 
@@ -98,6 +114,8 @@ public class ReturnService {
                     "The declaration must be a found object");
         }
 
+        if(!"OUVERT".equals(declaration.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Objet deja restitue");
+
         // Prevent multiple active return appointments for the same object
         boolean alreadyScheduled =
                 returnRepository.existsByFoundIdAndStatus(foundId, "PLANIFIE");
@@ -117,29 +135,33 @@ public class ReturnService {
                 requestKey
         );
 
-        return returnRepository.save(newReturn);
+        newReturn.setLostId(claim.getLostId());newReturn.setDemandeurId(claim.getDemandeurId());newReturn.setActiveFoundId(foundId);
+        return returnRepository.saveAndFlush(newReturn);
     }
 
     // Get a return by its ID
     public Return getReturnById(Long id) {
 
-        return returnRepository.findById(id)
+        var result=returnRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Return not found"));
+        Actor.owner(result.getDemandeurId());return result;
     }
 
     // Get all returns associated with a claim
     public List<Return> getReturnsByClaim(Long claimId) {
 
-        return returnRepository.findByClaimId(claimId);
+        var results=returnRepository.findByClaimId(claimId);
+        results.forEach(r->Actor.owner(r.getDemandeurId()));return results;
     }
 
     // Complete the return after the object has been handed over
     @Transactional
     public Return completeReturn(Long id) {
 
-        Return existingReturn = getReturnById(id);
+        if(!Actor.manager())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Gestionnaire requis");
+        Return existingReturn = returnRepository.findForUpdate(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Restitution introuvable"));
 
         // Idempotent: completing an already completed return changes nothing
         if ("TERMINE".equalsIgnoreCase(existingReturn.getStatus())) {
@@ -147,7 +169,11 @@ public class ReturnService {
         }
 
         existingReturn.setStatus("TERMINE");
-        existingReturn.setDateRemise(LocalDateTime.now());
+        existingReturn.setDateRemise(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS));existingReturn.setActiveFoundId(null);
+        String eventId=UUID.randomUUID().toString();
+        String payload=json.writeValueAsString(Map.of("eventId",eventId,"returnId",existingReturn.getId(),"claimId",existingReturn.getClaimId(),
+            "lostId",existingReturn.getLostId(),"foundId",existingReturn.getFoundId(),"dateRemise",existingReturn.getDateRemise().toString()));
+        outbox.save(new OutboxEvent(eventId,payload));
 
         return returnRepository.save(existingReturn);
     }

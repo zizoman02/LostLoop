@@ -22,7 +22,7 @@ public class ReturnController {
 
     // POST /returns
     @PostMapping
-    public Return createReturn(
+    public org.springframework.http.ResponseEntity<Return> createReturn(
             @RequestParam Long claimId,
             @RequestParam
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
@@ -30,12 +30,13 @@ public class ReturnController {
             @RequestParam String pointAccueil,
             @RequestHeader("Idempotency-Key") String requestKey) {
 
-        return returnService.createReturn(
+        var created=returnService.createReturn(
                 claimId,
                 slot,
                 pointAccueil,
                 requestKey
         );
+        return org.springframework.http.ResponseEntity.created(java.net.URI.create("/returns/"+created.getId())).body(created);
     }
 
     // GET /returns/{id}

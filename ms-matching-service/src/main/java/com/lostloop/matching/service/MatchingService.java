@@ -45,6 +45,8 @@ public class MatchingService {
             );
         }
 
+        if("CLOTURE".equals(lost.getStatus()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Declaration cloturee");
+
         List<DeclarationDTO> foundDeclarations =
                 declarationClient.getDeclarations(
                         "TROUVE",
@@ -60,6 +62,7 @@ public class MatchingService {
                 continue;
             }
 
+            if("CLOTURE".equals(found.getStatus()))continue;
             double score = 0;
             List<String> motifs = new ArrayList<>();
 
@@ -101,6 +104,13 @@ public class MatchingService {
             }
         }
 
+        for(int i=0;i<results.size();i++){
+            Match candidate=results.get(i);
+            var existing=matchRepository.findByLostIdAndFoundId(candidate.getLostId(),candidate.getFoundId());
+            if(existing.isPresent()){
+                var old=existing.get();old.setScore(candidate.getScore());old.setMotifs(candidate.getMotifs());old.setStatus(candidate.getStatus());results.set(i,old);
+            }
+        }
         return matchRepository.saveAll(results);
     }
 
@@ -113,14 +123,14 @@ public class MatchingService {
 
     public List<Match> getMatchesByDeclaration(Long declarationId) {
 
-        return matchRepository.findByLostId(declarationId);
+        return matchRepository.findByLostIdOrFoundId(declarationId,declarationId).stream().filter(m->!"CLOSED".equals(m.getStatus())).toList();
     }
 
     public Match getMatchById(Long id) {
 
         return matchRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Match not found: " + id)
+                        new ResponseStatusException(HttpStatus.NOT_FOUND,"Correspondance introuvable")
                 );
     }
 
@@ -128,6 +138,8 @@ public class MatchingService {
             Long lostId,
             Throwable ex) {
 
+        if (ex instanceof ResponseStatusException status) throw status;
+        if (ex instanceof IllegalArgumentException bad) throw bad;
         if (ex instanceof FeignException.NotFound) {
             throw (FeignException.NotFound) ex;
         }

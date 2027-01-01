@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "matches")
+@Table(name = "matches",uniqueConstraints=@UniqueConstraint(columnNames={"lost_id","found_id"}))
 public class Match {
 
     @Id
@@ -17,7 +17,7 @@ public class Match {
 
     private double score;
 
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.EAGER)
     private List<String> motifs = new ArrayList<>();
 
     private String status = "POTENTIAL";
