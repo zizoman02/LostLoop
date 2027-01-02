@@ -43,9 +43,19 @@ contient pas `/bin/sh`. Les logs indiquent que Loki a démarré, mais la sonde n
 pas s’exécuter. Le correctif conserve le binaire officiel dans un runtime Alpine
 non privilégié avec wget, et teste réellement `http://127.0.0.1:3100/ready` en forme
 exec. Les sondes du frontend et de Grafana utilisent aussi la boucle locale IPv4.
-La reconstruction et la validation de ces sondes sur le PC Windows restent à faire.
+Le lancement suivant transmis depuis le PC Windows confirme la construction de
+l’image Loki corrigée et les états sains de Loki, du frontend et de Grafana.
 La sonde wget sur `127.0.0.1:3100/ready` a été exécutée avec succès contre un vrai
 processus Loki 3.7.11 dans l’environnement de travail, hors Docker.
+
+Le collecteur Alloy a ensuite signalé un refus d’accès à son stockage. Dans l’image
+officielle 1.23.0, le parent `/var/lib/alloy` appartient à l’UID 473 avec le mode 770,
+alors que LostLoop exécute le collecteur avec l’UID 10001 pour lire les logs partagés.
+Le correctif monte le même volume `alloy-data` sur `/data` et utilise ce chemin pour
+`--storage.path`. La tâche d’initialisation continue à attribuer ce volume à l’UID
+10001 ; les données et l’exécution sans privilèges sont conservées. La validation
+Compose est exécutée ici ; le redémarrage effectif du collecteur corrigé sur le PC
+Windows reste à confirmer.
 
 L’environnement dispose de Java, Node et d’un navigateur, mais **pas de moteur Docker**.
 Les images et la pile Compose complète n’y ont donc pas été démarrées. La connexion
