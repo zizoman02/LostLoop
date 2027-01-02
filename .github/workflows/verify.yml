@@ -30,10 +30,12 @@ jobs:
           npm test
           npm run build
       - name: Provisioner tests
-        run: python -m unittest discover -s outils/tests -v
+        run: python -m unittest discover -s outils/tests -p test_provisioning.py -v
       - name: PowerShell JSON response regression
         shell: pwsh
         run: ./outils/tests/Verifier_ReponsesJson.Tests.ps1
+      - name: Gateway startup readiness regression
+        run: python -m unittest discover -s outils/tests -p test_readiness.py -v
       - name: Compose configuration
         run: docker compose --env-file .env.example config --quiet
       - name: Build Loki with HTTP readiness tooling
@@ -87,6 +89,11 @@ jobs:
             frontend/playwright-report
           if-no-files-found: ignore
           retention-days: 7
+      - name: Container diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=120 gateway declaration-service declaration-2 matching-service claim-service return-service
       - name: Stop test containers
         if: always()
         run: docker compose down

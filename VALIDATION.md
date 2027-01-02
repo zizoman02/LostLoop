@@ -18,6 +18,7 @@ LostLoop, le Word servant de cadre à adapter.
 | Navigateur                            | Accueil testé à 1440 et 390 px ; contrats UI étudiant/gestionnaire testés avec doublures OIDC/API explicites, quatre tests réussis             |
 | Mise à jour Keycloak                  | Test HTTP de création puis mise à jour du seul client web, sans journalisation des secrets                                                     |
 | Lecture JSON du test PowerShell       | Douze cas réussis sous PowerShell 7.4.13 : réponses objet et listes vides/un/deux éléments, en mode natif et avec le comportement 5.1 reproduit |
+| Disponibilité au démarrage | Sept tests réussis du helper PowerShell contre un serveur HTTP local : 503 transitoire/persistant, connexion coupée, refus 401/404, stabilité et POST unique |
 | Compose                               | `docker compose config --quiet` réussi avec le binaire officiel Compose 5.8.1                                                                  |
 | Loki 3.7.11                           | Configuration validée par le binaire officiel avec `-verify-config=true`                                                                       |
 | Alloy 1.23.0                          | Configuration validée par le binaire officiel avec `validate`                                                                                  |
@@ -60,11 +61,22 @@ privilégiée des collecteurs.
 
 ## Vérifications et publication restantes
 
-La CI/CD est configurée dans `.github/workflows/verify.yml`. Sa première exécution
-distante reste à confirmer après publication de la branche. Le pipeline vérifie les
-modules Java, le frontend, les configurations, le parcours Compose, l’observabilité
-et le parcours navigateur automatisé. Les images GHCR ne sont publiées qu’après
-réussite sur `main`.
+La branche a été publiée et la première [exécution GitHub Actions](https://github.com/zizoman02/LostLoop/actions/runs/53311785406)
+sur `d4e5307` a réussi le job `verify` : tests Java, frontend, outils et configurations.
+Le job `integration` a construit et démarré la pile complète, puis a échoué sur le
+premier appel authentifié à `/api/declarations`, avec un HTTP 503 immédiatement
+après le démarrage. Ce résultat est compatible avec le délai de convergence du
+routage Eureka ; il ne constitue pas une validation de l’intégration distante.
+
+Le script attend désormais la disponibilité stable des quatre routes par des GET
+authentifiés avant de créer les données : limite de 180 secondes, dont 35 secondes
+de stabilité. Les 4xx ne sont pas masqués et les écritures ne sont pas réessayées.
+Les tests de cette attente réussissent contre un serveur HTTP local. Le workflow
+ajoute les logs des services lors d’un échec. La nouvelle exécution distante reste
+à confirmer ; aucun succès d’intégration n’est annoncé avant son résultat.
+
+Le pipeline vérifie aussi l’observabilité et le parcours navigateur automatisé.
+Les images GHCR ne sont publiées qu’après réussite sur `main`.
 
 Le parcours navigateur sur la pile réelle a été validé manuellement. Le test
 Playwright réel `frontend/e2e/journey.spec.js` reste à exécuter automatiquement sur
@@ -76,8 +88,8 @@ conteneurs de cette installation.
 
 L’environnement de préparation dispose de Java, Node et d’un navigateur, mais pas
 de moteur Docker. Les validations Docker ci-dessus proviennent du PC Windows.
-Aucune exécution distante de GitHub Actions ni publication GHCR n’est présentée
-comme déjà réussie.
+Aucun succès du job d’intégration distante ni publication GHCR n’est présenté
+comme déjà acquis.
 
 ## Limites du prototype
 

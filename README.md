@@ -227,6 +227,13 @@ second attend de vraies métriques, une trace traversant trois services et ses l
 corrélés. Les rapports `verification.local.json` et `observability.local.json` sont
 écrits seulement après réussite et ne contiennent pas de secrets.
 
+Avant les créations, le premier outil sonde les quatre routes par des GET
+authentifiés pendant au maximum 180 secondes. Il exige 35 secondes de réponses
+stables pour laisser converger les caches de découverte après un démarrage à
+froid. Les erreurs transitoires de connexion et les 5xx sont attendues dans cette
+phase ; un refus 4xx échoue immédiatement. Les POST et PATCH métier sont envoyés
+une seule fois. Un échec persistant reste un échec du test.
+
 Tests Java : `mvn verify`. Frontend : `npm ci`, `npm test`, `npm run build`, puis
 `npm run test:e2e` dans `frontend` après installation du navigateur Playwright et
 démarrage de Compose. L’outil facultatif `mesurer_performance.py` mesure les objectifs

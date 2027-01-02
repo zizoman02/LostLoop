@@ -24,8 +24,66 @@ function Call([string]$Method,[string]$Path,[string]$Token,[object]$Body=$null,[
         foreach($item in $parsed){$item}
     }
 }
+function Wait-LostLoopReady(
+    [string]$Token,
+    [int]$TimeoutSeconds=180,
+    [int]$StableSeconds=35,
+    [int]$PollMilliseconds=2000
+){
+    # Container health does not prove that Eureka and the client caches have
+    # converged. Probe only reads; never retry a business POST or PATCH here.
+    $paths=@('/api/declarations','/api/matches?declarationId=0','/api/claims','/api/returns')
+    $deadline=[DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $readySince=$null
+    $lastState='Aucune route verifiee.'
+    $announced=$null
+    do {
+        $pending=@()
+        foreach($path in $paths){
+            if([DateTime]::UtcNow -ge $deadline){break}
+            try {
+                $reply=Invoke-WebRequest -UseBasicParsing -Method Get -Uri ($BaseUrl+$path) -Headers @{Authorization='Bearer '+$Token} -TimeoutSec 5
+                if([int]$reply.StatusCode -ne 200){
+                    throw ('Reponse inattendue sur {0} : HTTP {1}.' -f $path,$reply.StatusCode)
+                }
+            } catch {
+                $response=$_.Exception.Response
+                if($null -ne $response){
+                    $status=[int]$response.StatusCode
+                    if($status -lt 500 -or $status -gt 599){
+                        throw ('Verification de disponibilite refusee : {0} retourne HTTP {1}.' -f $path,$status)
+                    }
+                    $pending+=('{0}=HTTP {1}' -f $path,$status)
+                } else {
+                    if($_.Exception.Message -like 'Reponse inattendue*'){throw}
+                    $pending+=('{0}=connexion indisponible' -f $path)
+                }
+            }
+        }
+        if([DateTime]::UtcNow -ge $deadline){break}
+        if($pending.Count -eq 0){
+            if($null -eq $readySince){$readySince=[DateTime]::UtcNow}
+            if(([DateTime]::UtcNow-$readySince).TotalSeconds -ge $StableSeconds){
+                Write-Host 'Routes disponibles : decouverte et routage stabilises.'
+                return
+            }
+            $lastState='Les quatre routes repondent ; stabilisation des caches de decouverte.'
+        } else {
+            $readySince=$null
+            $lastState=$pending -join '; '
+        }
+        if($lastState -ne $announced){
+            Write-Host ('Attente de disponibilite : '+$lastState)
+            $announced=$lastState
+        }
+        Start-Sleep -Milliseconds $PollMilliseconds
+    }while([DateTime]::UtcNow -lt $deadline)
+    throw ('Routes indisponibles ou instables apres {0}s : {1}' -f $TimeoutSeconds,$lastState)
+}
 try{Invoke-WebRequest -UseBasicParsing -Uri ($BaseUrl+'/api/declarations')|Out-Null;throw 'Un appel anonyme a ete accepte.'}
 catch{if($null -eq $_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 401){throw}}
+
+Wait-LostLoopReady $student
 
 $date=(Get-Date).ToString('yyyy-MM-dd')
 $lost=Call 'Post' '/api/declarations' $student @{type='PERDU';category='Telephone';description='Telephone noir, donnees fictives';location='Bibliotheque';date=$date}
