@@ -196,6 +196,10 @@ Les métriques et graphiques affichent les données réellement reçues. Les log
 contiennent méthode, modèle de route, statut et durée, sans corps, requête, preuve ou
 en-tête d’authentification. Les logs tournent et leur taille est limitée.
 
+Le Dockerfile `loki/Dockerfile` reprend le binaire officiel dans un runtime Alpine
+non privilégié avec wget. Le contrôle de santé appelle réellement `/ready` en forme
+exec, car l’image officielle minimale ne fournit pas de shell.
+
 ## Config Server et démarrage
 
 Le gitlink initial `config-repo` était sans contenu récupérable ni `.gitmodules`.
@@ -247,5 +251,4 @@ et le trafic HTTP local ne constituent pas une configuration de production publi
 [VALIDATION.md](VALIDATION.md) distingue les tests exécutés des essais restant à lancer.
 [INTEGRATION_WINDOWS.md](INTEGRATION_WINDOWS.md) explique la récupération et la mise à
 jour sans écraser le travail du binôme. [GUIDE.md](GUIDE.md) relie les pistes
-du mail au code. Présentation finale, captures de votre installation et remise au
-professeur sont à préparer après validation de votre exécution.
+du mail au code. Les commandes du guide permettent de poursuivre la validation sur votre installation.

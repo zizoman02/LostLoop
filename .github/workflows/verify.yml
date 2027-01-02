@@ -33,6 +33,8 @@ jobs:
         run: python -m unittest discover -s outils/tests -v
       - name: Compose configuration
         run: docker compose --env-file .env.example config --quiet
+      - name: Build Loki with HTTP readiness tooling
+        run: docker compose --env-file .env.example build loki
       - name: Loki configuration
         run: docker compose --env-file .env.example run --rm --no-deps loki -config.file=/etc/loki/lostloop.yml -verify-config=true
       - name: Alloy configuration
@@ -106,6 +108,7 @@ jobs:
             ms-return-service,
             ms-gateway,
             frontend,
+            loki,
           ]
     steps:
       - uses: actions/checkout@v4

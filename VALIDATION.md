@@ -33,6 +33,20 @@ transactionnel ; le test de rejeu ne simule pas une livraison par un broker Kafk
 
 ## Vérifications restant à exécuter sur la pile complète
 
+Le premier lancement transmis depuis le PC Windows confirme le clonage, la
+construction des huit images applicatives et le démarrage sain des services métier,
+des deux instances Déclarations, de la Gateway, d’Eureka, du Config Server, de Kafka
+et de Keycloak. La tâche de configuration du client web se termine avec le code 0.
+
+Ce lancement a révélé un contrôle de santé Loki incorrect : l’image officielle ne
+contient pas `/bin/sh`. Les logs indiquent que Loki a démarré, mais la sonde ne peut
+pas s’exécuter. Le correctif conserve le binaire officiel dans un runtime Alpine
+non privilégié avec wget, et teste réellement `http://127.0.0.1:3100/ready` en forme
+exec. Les sondes du frontend et de Grafana utilisent aussi la boucle locale IPv4.
+La reconstruction et la validation de ces sondes sur le PC Windows restent à faire.
+La sonde wget sur `127.0.0.1:3100/ready` a été exécutée avec succès contre un vrai
+processus Loki 3.7.11 dans l’environnement de travail, hors Docker.
+
 L’environnement dispose de Java, Node et d’un navigateur, mais **pas de moteur Docker**.
 Les images et la pile Compose complète n’y ont donc pas été démarrées. La connexion
 GitHub a été déclinée pour cette demande ; aucune branche n’a été poussée et aucun
@@ -63,8 +77,7 @@ API. La CI exécute aussi ce parcours, puis publie les images seulement après s
 | CI/CD et images GHCR                                           | Publication de la branche puis exécution de GitHub Actions          |
 
 Les rapports locaux sont écrits uniquement après réussite des contrôles concernés.
-Ils ne constituent pas des résultats préremplis. Les mesures p95, captures de votre
-installation, présentation finale et remise sont à produire après cette exécution.
+Ils ne constituent pas des résultats préremplis. Les mesures p95 doivent être relevées sur votre installation après cette exécution.
 
 ## Limites du prototype
 

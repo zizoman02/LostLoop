@@ -447,8 +447,12 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test:
-        - CMD-SHELL
-        - wget -q -O /dev/null http://localhost:8080/healthz
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:8080/healthz
       interval: 5s
       timeout: 5s
       retries: 30
@@ -457,7 +461,8 @@ services:
     networks: *id006
     profiles: &id007
       - observability
-    image: grafana/loki:3.7.11
+    image: lostloop-loki:local
+    build: ./loki
     command:
       - -config.file=/etc/loki/lostloop.yml
     volumes:
@@ -465,8 +470,12 @@ services:
       - loki-data:/loki
     healthcheck:
       test:
-        - CMD-SHELL
-        - wget -q -O /dev/null http://localhost:3100/ready
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:3100/ready
       interval: 5s
       timeout: 5s
       start_period: 30s
@@ -534,8 +543,12 @@ services:
       observability-init: *id002
     healthcheck:
       test:
-        - CMD-SHELL
-        - wget -q -O /dev/null http://localhost:3000/api/health
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:3000/api/health
       interval: 5s
       timeout: 5s
       retries: 30

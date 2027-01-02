@@ -18,3 +18,5 @@ services:
     image: ${LOSTLOOP_IMAGE_PREFIX}/ms-gateway:${LOSTLOOP_IMAGE_TAG}
   frontend:
     image: ${LOSTLOOP_IMAGE_PREFIX}/frontend:${LOSTLOOP_IMAGE_TAG}
+  loki:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/loki:${LOSTLOOP_IMAGE_TAG}
