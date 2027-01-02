@@ -233,7 +233,7 @@ et parcours navigateur à chaque push ou pull request. Sur `main`, les images GH
 sont publiées qu’après réussite. Elles portent le tag `sha-<commit complet>`. Aucune
 publication distante n’est considérée comme exécutée avant connexion et succès de la CI.
 Le fichier `docker-compose.images.yml` permet de lancer ces images avec `--no-build` ;
-voir [EXCELLENCE.md](EXCELLENCE.md).
+voir [GUIDE.md](GUIDE.md).
 
 ## Arrêter, diagnostiquer et préparer la soutenance
 
@@ -246,6 +246,6 @@ et le trafic HTTP local ne constituent pas une configuration de production publi
 
 [VALIDATION.md](VALIDATION.md) distingue les tests exécutés des essais restant à lancer.
 [INTEGRATION_WINDOWS.md](INTEGRATION_WINDOWS.md) explique la récupération et la mise à
-jour sans écraser le travail du binôme. [EXCELLENCE.md](EXCELLENCE.md) relie les pistes
+jour sans écraser le travail du binôme. [GUIDE.md](GUIDE.md) relie les pistes
 du mail au code. Présentation finale, captures de votre installation et remise au
 professeur sont à préparer après validation de votre exécution.

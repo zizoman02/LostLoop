@@ -1,4 +1,4 @@
-# Pistes d’excellence — réalisation et démonstration
+# LostLoop — guide de réalisation et démonstration
 
 Toutes les catégories de pistes du mail sont couvertes par une implémentation dans
 cette branche. Le mail propose des choix de technologies et de patterns : il ne faut

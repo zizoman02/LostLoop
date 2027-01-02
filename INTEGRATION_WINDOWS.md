@@ -1,17 +1,17 @@
 # Récupérer la version complète et lancer LostLoop
 
-La version Excellence contient le code, le front et toute l’infrastructure. Le bundle
+LostLoop contient le code, le front et toute l’infrastructure. Le bundle
 conserve aussi l’historique Git du dépôt de Zineddine. La branche est
 `salim/integration-lostloop`. Les anciens TPs restent séparés de LostLoop.
 
 ## Nouvelle récupération
 
-Télécharger `LostLoop_Excellence.bundle` dans Téléchargements. Avec Git installé,
+Télécharger `LostLoop.bundle` dans Téléchargements. Avec Git installé,
 ouvrir PowerShell et utiliser un nouveau dossier :
 
 ```powershell
-git clone -b salim/integration-lostloop "$env:USERPROFILE\Downloads\LostLoop_Excellence.bundle" D:\LostLoop-Excellence
-cd D:\LostLoop-Excellence
+git clone -b salim/integration-lostloop "$env:USERPROFILE\Downloads\LostLoop.bundle" D:\LostLoop
+cd D:\LostLoop
 git remote set-url origin https://github.com/zizoman02/LostLoop.git
 ```
 
@@ -23,15 +23,15 @@ pour poursuivre le travail dans le dépôt du binôme.
 
 ## Mise à jour d’une copie déjà récupérée
 
-Si la première intégration est déjà dans `D:\LostLoop-Salim`, conserver ce dossier.
+Si une copie Git du projet existe déjà, conserver ce dossier et son fichier `.env`.
 Vérifier d’abord `git status --short`. Si vous avez modifié des fichiers, conserver ou
 committer ces modifications avant de poursuivre ; ne pas faire de reset forcé.
 Depuis la branche d’intégration sans modifications en attente :
 
 ```powershell
-cd D:\LostLoop-Salim
+cd D:\LostLoop
 git switch salim/integration-lostloop
-git fetch "$env:USERPROFILE\Downloads\LostLoop_Excellence.bundle" salim/integration-lostloop
+git fetch "$env:USERPROFILE\Downloads\LostLoop.bundle" salim/integration-lostloop
 git merge --ff-only FETCH_HEAD
 ```
 
@@ -84,7 +84,7 @@ cd ..
 ```
 
 Le parcours réel crée des données fictives de test. Les autres contrôles de panne,
-persistance, répartition et performance sont décrits dans `EXCELLENCE.md`.
+persistance, répartition et performance sont décrits dans `GUIDE.md`.
 
 ## Diagnostic
 

@@ -58,7 +58,7 @@ API. La CI exécute aussi ce parcours, puis publie les images seulement après s
 | REST, JWT, Feign, idempotence et propagation Kafka             | `Verifier_LostLoop.ps1`                                             |
 | Métriques, trace de trois services, logs corrélés et dashboard | `verifier_observabilite.py`                                         |
 | Connexion PKCE et parcours métier dans le navigateur           | Playwright `journey.spec.js`                                        |
-| Persistance et essais de panne                                 | Procédure dans `EXCELLENCE.md`                                      |
+| Persistance et essais de panne                                 | Procédure dans `GUIDE.md`                                      |
 | Objectifs p95                                                  | `mesurer_performance.py`, dix workers, résultats réellement mesurés |
 | CI/CD et images GHCR                                           | Publication de la branche puis exécution de GitHub Actions          |
 
