@@ -1,4 +1,3 @@
-
 package com.lostloop.eureka;
 
 import org.springframework.boot.SpringApplication;

@@ -1,14 +1,132 @@
 name: Verify LostLoop
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: lostloop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: maven
-      - run: mvn -B -ntp verify
-      - run: docker compose --env-file .env.example config --quiet
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Java tests and packaging
+        run: mvn -B -ntp verify
+      - name: Frontend tests and production build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Provisioner tests
+        run: python -m unittest discover -s outils/tests -v
+      - name: Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+      - name: Loki configuration
+        run: docker compose --env-file .env.example run --rm --no-deps loki -config.file=/etc/loki/lostloop.yml -verify-config=true
+      - name: Alloy configuration
+        run: docker compose --env-file .env.example run --rm --no-deps alloy validate /etc/alloy/config.alloy
+      - name: Tempo configuration
+        run: docker compose --env-file .env.example run --rm --no-deps tempo -target=all -config.file=/etc/tempo.yml -config.verify=true
+      - name: Prometheus configuration and alert rules
+        run: docker compose --env-file .env.example run --rm --no-deps --entrypoint /bin/promtool prometheus check config /etc/prometheus/prometheus.yml
+
+  integration:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Generate temporary test credentials
+        shell: pwsh
+        run: ./Initialiser_LostLoop.ps1
+      - name: Start the complete architecture
+        run: docker compose up --build -d --wait --wait-timeout 900
+      - name: REST, Feign, authorization, idempotence and Kafka
+        shell: pwsh
+        run: ./outils/Verifier_LostLoop.ps1
+      - name: Metrics, distributed trace and correlated logs
+        run: python outils/verifier_observabilite.py
+      - name: Install browser tests
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Real browser student and manager journey
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Save actual validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lostloop-validation
+          path: |
+            verification.local.json
+            observability.local.json
+            frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop test containers
+        if: always()
+        run: docker compose down
+
+  images:
+    needs: [verify, integration]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component:
+          [
+            ms-eureka-server,
+            ms-config-server,
+            ms-declaration-service,
+            ms-claim-service,
+            ms-matching-service,
+            ms-return-service,
+            ms-gateway,
+            frontend,
+          ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Lowercase registry namespace
+        id: registry
+        shell: bash
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.component == 'ms-config-server' && '.' || matrix.component }}
+          file: ${{ matrix.component }}/Dockerfile
+          push: true
+          tags: ${{ steps.registry.outputs.prefix }}/${{ matrix.component }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}

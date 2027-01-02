@@ -2,6 +2,7 @@ package com.lostloop.matching.controller;
 
 import com.lostloop.matching.entity.Match;
 import com.lostloop.matching.service.MatchingService;
+
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,8 +25,7 @@ public class MatchController {
 
     // Get matches for a declaration
     @GetMapping
-    public List<Match> getMatches(
-            @RequestParam Long declarationId) {
+    public List<Match> getMatches(@RequestParam Long declarationId) {
         return matchingService.getMatchesByDeclaration(declarationId);
     }
 

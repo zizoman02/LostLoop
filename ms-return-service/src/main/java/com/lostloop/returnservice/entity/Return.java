@@ -1,32 +1,30 @@
-
 package com.lostloop.returnservice.entity;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
 @Table(
         name = "returns",
         uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_return_request_key",
-                        columnNames = "request_key"
-                )
-        }
-)
+            @UniqueConstraint(name = "uk_return_request_key", columnNames = "request_key")
+        })
 public class Return {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique=true,nullable=false)
+    @Column(unique = true, nullable = false)
     private Long claimId;
 
     private Long foundId;
     private Long lostId;
     private Long demandeurId;
-    @Column(unique=true) private Long activeFoundId;
+
+    @Column(unique = true)
+    private Long activeFoundId;
 
     private LocalDateTime slot;
 
@@ -39,8 +37,7 @@ public class Return {
     @Column(name = "request_key", nullable = false)
     private String requestKey;
 
-    public Return() {
-    }
+    public Return() {}
 
     public Return(
             Long claimId,
@@ -57,12 +54,29 @@ public class Return {
         this.status = "PLANIFIE";
     }
 
-    public Long getLostId(){return lostId;}
-    public void setLostId(Long id){lostId=id;}
-    public Long getDemandeurId(){return demandeurId;}
-    public void setDemandeurId(Long id){demandeurId=id;}
-    public Long getActiveFoundId(){return activeFoundId;}
-    public void setActiveFoundId(Long id){activeFoundId=id;}
+    public Long getLostId() {
+        return lostId;
+    }
+
+    public void setLostId(Long id) {
+        lostId = id;
+    }
+
+    public Long getDemandeurId() {
+        return demandeurId;
+    }
+
+    public void setDemandeurId(Long id) {
+        demandeurId = id;
+    }
+
+    public Long getActiveFoundId() {
+        return activeFoundId;
+    }
+
+    public void setActiveFoundId(Long id) {
+        activeFoundId = id;
+    }
 
     public Long getId() {
         return id;

@@ -1,0 +1,35 @@
+// Read only application log files; no Docker socket is mounted.
+local.file_match "lostloop" {
+  path_targets = [
+    {__path__ = "/logs/ms-declaration-service/*/application.log", service_name = "ms-declaration-service"},
+    {__path__ = "/logs/ms-claim-service/*/application.log", service_name = "ms-claim-service"},
+    {__path__ = "/logs/ms-matching-service/*/application.log", service_name = "ms-matching-service"},
+    {__path__ = "/logs/ms-return-service/*/application.log", service_name = "ms-return-service"},
+    {__path__ = "/logs/ms-gateway/*/application.log", service_name = "ms-gateway"},
+    {__path__ = "/logs/ms-eureka-server/*/application.log", service_name = "ms-eureka-server"},
+    {__path__ = "/logs/ms-config-server/*/application.log", service_name = "ms-config-server"},
+  ]
+  sync_period = "5s"
+}
+loki.source.file "applications" {
+  targets = local.file_match.lostloop.targets
+  forward_to = [loki.process.applications.receiver]
+}
+loki.process "applications" {
+  stage.json {
+    expressions = {level = "level", timestamp = "\"@timestamp\""}
+  }
+  stage.timestamp {
+    source = "timestamp"
+    format = "RFC3339Nano"
+  }
+  stage.labels {
+    values = {level = ""}
+  }
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

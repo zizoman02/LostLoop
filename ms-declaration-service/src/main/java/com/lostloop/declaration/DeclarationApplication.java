@@ -7,5 +7,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 @SpringBootApplication
 @EnableFeignClients
 public class DeclarationApplication {
-    public static void main(String[] args) { SpringApplication.run(DeclarationApplication.class, args); }
+    public static void main(String[] args) {
+        SpringApplication.run(DeclarationApplication.class, args);
+    }
 }

@@ -1,0 +1,20 @@
+# Use with --no-build after successful CI and image publication on main.
+services:
+  eureka-server:
+    image: ${LOSTLOOP_IMAGE_PREFIX:?Set image registry prefix}/ms-eureka-server:${LOSTLOOP_IMAGE_TAG:?Set commit tag}
+  config-server:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/ms-config-server:${LOSTLOOP_IMAGE_TAG}
+  declaration-service:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/ms-declaration-service:${LOSTLOOP_IMAGE_TAG}
+  declaration-2:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/ms-declaration-service:${LOSTLOOP_IMAGE_TAG}
+  claim-service:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/ms-claim-service:${LOSTLOOP_IMAGE_TAG}
+  matching-service:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/ms-matching-service:${LOSTLOOP_IMAGE_TAG}
+  return-service:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/ms-return-service:${LOSTLOOP_IMAGE_TAG}
+  gateway:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/ms-gateway:${LOSTLOOP_IMAGE_TAG}
+  frontend:
+    image: ${LOSTLOOP_IMAGE_PREFIX}/frontend:${LOSTLOOP_IMAGE_TAG}

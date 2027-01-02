@@ -68,9 +68,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "defaultClientScopes": [
-        "lostloop-api"
-      ],
+      "defaultClientScopes": ["lostloop-api"],
       "redirectUris": [
         "https://oauth.pstmn.io/v1/callback",
         "https://oauth.pstmn.io/v1/browser-callback",
@@ -90,9 +88,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
-      "defaultClientScopes": [
-        "lostloop-api"
-      ]
+      "defaultClientScopes": ["lostloop-api"]
     },
     {
       "clientId": "test-gestionnaire",
@@ -104,9 +100,22 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
-      "defaultClientScopes": [
-        "lostloop-api"
-      ]
+      "defaultClientScopes": ["lostloop-api"]
+    },
+    {
+      "clientId": "lostloop-web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["lostloop-api"],
+      "redirectUris": ["http://localhost:8088/"],
+      "webOrigins": ["http://localhost:8088"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8088/"
+      }
     }
   ],
   "users": [
@@ -118,13 +127,9 @@
       "lastName": "Demo",
       "email": "salim@lostloop.example",
       "attributes": {
-        "uid": [
-          "101"
-        ]
+        "uid": ["101"]
       },
-      "realmRoles": [
-        "ETUDIANT"
-      ],
+      "realmRoles": ["ETUDIANT"],
       "credentials": [
         {
           "type": "password",
@@ -141,13 +146,9 @@
       "lastName": "Demo",
       "email": "zineddine@lostloop.example",
       "attributes": {
-        "uid": [
-          "102"
-        ]
+        "uid": ["102"]
       },
-      "realmRoles": [
-        "ETUDIANT"
-      ],
+      "realmRoles": ["ETUDIANT"],
       "credentials": [
         {
           "type": "password",
@@ -164,13 +165,9 @@
       "lastName": "Demo",
       "email": "gestionnaire@lostloop.example",
       "attributes": {
-        "uid": [
-          "900"
-        ]
+        "uid": ["900"]
       },
-      "realmRoles": [
-        "GESTIONNAIRE"
-      ],
+      "realmRoles": ["GESTIONNAIRE"],
       "credentials": [
         {
           "type": "password",
@@ -184,26 +181,18 @@
       "serviceAccountClientId": "test-etudiant",
       "enabled": true,
       "attributes": {
-        "uid": [
-          "101"
-        ]
+        "uid": ["101"]
       },
-      "realmRoles": [
-        "ETUDIANT"
-      ]
+      "realmRoles": ["ETUDIANT"]
     },
     {
       "username": "service-account-test-gestionnaire",
       "serviceAccountClientId": "test-gestionnaire",
       "enabled": true,
       "attributes": {
-        "uid": [
-          "900"
-        ]
+        "uid": ["900"]
       },
-      "realmRoles": [
-        "GESTIONNAIRE"
-      ]
+      "realmRoles": ["GESTIONNAIRE"]
     }
   ]
 }

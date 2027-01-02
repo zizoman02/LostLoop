@@ -1,31 +1,92 @@
-# LostLoop — intégration Salim / Zineddine
+# LostLoop — objets perdus et restitutions sur un campus
 
-Plateforme d’objets perdus, rapprochements, réclamations et restitutions sur un campus.
-Cette branche complète le dépôt initial de Zineddine, commit `c9fd13a`, selon le cahier
-des charges Phase 1 et le rappel de la prof. Le binôme Salim Jridi / Zineddine Mejri est autorisé.
+LostLoop relie une déclaration d’objet perdu à une déclaration d’objet trouvé, puis
+organise une restitution vérifiée par le gestionnaire. Le score de matching aide à
+chercher ; une décision humaine motivée reste nécessaire pour prouver la propriété.
 
-## Répartition et code conservé
+Cette branche complète le dépôt de Zineddine (`c9fd13a`) selon votre cahier des
+charges et le mail de la prof. Le binôme Salim Jridi / Zineddine Mejri est autorisé.
+Le Word fournit le cadre d’architecture à adapter au sujet LostLoop.
 
-| Responsable prévu | Composants |
-|---|---|
-| Salim Jridi | `ms-declaration-service`, `ms-claim-service`, `ms-gateway`, validation |
-| Zineddine Mejri | `ms-matching-service`, `ms-return-service`, `ms-eureka-server`, `ms-config-server` |
-| Binôme | contrats, résilience, Compose, intégration, démonstration |
+## Répartition
 
-Les services Matching et Return et leurs contrats Feign proviennent du dépôt initial.
-L’intégration conserve leur calcul de score et le parcours de restitution, et complète
-les contrôles d’accès, contraintes concurrentes, événements et paramètres de déploiement.
-Les trois autres composants applicatifs sont ajoutés sur cette branche.
+| Responsable prévu | Composants                                                                        |
+| ----------------- | --------------------------------------------------------------------------------- |
+| Salim Jridi       | Déclarations, Réclamations, Gateway, intégration et validation                    |
+| Zineddine Mejri   | Matching, Restitutions, Eureka et Config Server                                   |
+| Binôme            | Contrats, résilience, événements, interface, monitoring, Compose et démonstration |
 
-Le détail des consignes couvertes, des contrôles exécutés et des vérifications
-encore nécessaires est dans [VALIDATION.md](VALIDATION.md).
+Les services Matching et Restitutions et leurs contrats viennent du dépôt initial.
+Le calcul du score est conservé. L’intégration ajoute les autres services et complète
+la sécurité, la persistance, la concurrence et les événements.
 
-## Parcours métier
+## Lancement complet sous Windows
+
+Prérequis : Git et Docker Desktop, conteneurs Linux. Arrêter les anciens TPs occupant
+8761, 8888, 8080 ou 9000. Les anciens services Student/Reservation/Candidats/Jobs sont
+des exercices distincts et ne doivent pas être copiés dans LostLoop.
+
+Après récupération du code, depuis son dossier :
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Initialiser_LostLoop.ps1
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Le premier script génère les secrets manquants dans `.env`, exclu de Git, et conserve
+les secrets déjà présents. Il active les profils `observability,replicas`. Après cette
+préparation initiale, **une seule commande Compose lance l’ensemble**. Les Dockerfiles
+compilent eux-mêmes Java et React : aucun JAR ou dossier `dist` à copier à la main.
+
+Le lancement inclut 20 conteneurs durables, ainsi que trois tâches d’initialisation
+qui se terminent normalement avec le code 0. Une tâche terminée n’est pas une panne.
+La compilation initiale et les téléchargements peuvent prendre plusieurs minutes.
+
+| Adresse locale                | Usage                                   |
+| ----------------------------- | --------------------------------------- |
+| http://localhost:8088         | Interface React étudiant / gestionnaire |
+| http://localhost:9000/api/... | API Gateway, JWT obligatoire            |
+| http://localhost:8761         | Eureka                                  |
+| http://localhost:8888         | Config Server                           |
+| http://localhost:8080         | Keycloak, realm `lostloop`              |
+| http://localhost:3000         | Grafana : métriques, logs et traces     |
+| http://localhost:9090         | Prometheus : métriques et alertes       |
+
+Les ports publiés écoutent seulement sur `127.0.0.1`. Les API métier, PostgreSQL,
+Kafka, Loki et Tempo restent internes au réseau Compose.
+
+## Connexion et parcours dans l’interface
+
+Les mots de passe se trouvent uniquement dans votre fichier local `.env`. L’ouvrir
+localement pour se connecter ; ne pas le partager ni le pousser dans Git.
+
+| Compte                 | Mot de passe à lire dans `.env` | Rôle                            |
+| ---------------------- | ------------------------------- | ------------------------------- |
+| `salim` et `zineddine` | `STUDENT_PASSWORD`              | Étudiant                        |
+| `gestionnaire`         | `MANAGER_PASSWORD`              | Gestionnaire                    |
+| `admin` sur Grafana    | `GRAFANA_ADMIN_PASSWORD`        | Administration technique locale |
+| `admin` sur Keycloak   | `KEYCLOAK_ADMIN_PASSWORD`       | Administration technique locale |
+
+1. Se connecter avec un étudiant et déclarer un objet perdu.
+2. Déclarer un objet trouvé cohérent avec cet exemple, éventuellement avec un autre compte.
+3. Dans **Correspondances**, sélectionner sa déclaration perdue et lancer la recherche.
+4. Déposer une preuve confidentielle pour une correspondance.
+5. Dans une autre session, le gestionnaire examine la preuve et motive sa décision.
+6. Après acceptation, il prépare le rendez-vous, puis confirme la remise physique.
+7. Kafka clôture les déclarations et retire les correspondances. Actualiser pour voir la propagation.
+
+Le front utilise Authorization Code + PKCE S256 et un client public sans secret.
+Les jetons restent en mémoire ; aucun token n’est conservé en localStorage. Après
+rechargement de la page, le bouton de connexion permet de retrouver la session SSO.
+La preuve ne quitte le navigateur que pour l’API protégée des Réclamations.
+
+## Architecture
 
 ```mermaid
 flowchart TD
-    A[Étudiant] --> G[Gateway et JWT]
-    H[Gestionnaire] --> G
+    U[Étudiant et gestionnaire] --> W[Interface React]
+    W --> G[Gateway et JWT]
     G --> D[Déclarations]
     G --> M[Matching]
     G --> C[Réclamations]
@@ -39,169 +100,152 @@ flowchart TD
     O -->|Retrait des résultats| M
 ```
 
-Eureka fournit les adresses des services. Config Server fournit leurs paramètres.
-Chaque service métier possède son propre PostgreSQL. La Gateway est le point d’entrée
-des utilisateurs ; la communication Kafka intervient après confirmation de la remise.
+Chaque service métier possède son PostgreSQL et son volume. Les deux instances
+Déclarations partagent la base du même service logique. Eureka fournit les adresses ;
+Config Server fournit les propriétés. La Gateway retire `/api` et route avec `lb://`.
+Les routes publiques sont explicites, les adresses des instances sont découvertes.
 
-## Préparer puis lancer sous Windows
+Le socle est Java 21 / Spring Boot 4.1.1 / Spring Cloud 2025.1.3. L’interface utilise
+React, Vite et l’adaptateur officiel Keycloak, avec versions verrouillées et lockfile.
 
-Prérequis : Git et Docker Desktop démarré, conteneurs Linux. Les ports 8761, 8888,
-8080 et 9000 doivent être libres, notamment si les anciens TPs tournent encore.
+## REST, règles métier et confidentialité
 
-```powershell
-cd D:\LostLoop-Salim
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Initialiser_LostLoop.ps1
-docker compose up --build -d --wait
-```
+| Service      | Routes publiques principales                                                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Déclarations | `POST /api/declarations`, `GET /api/declarations?type=&categorie=`, `GET /api/declarations/{id}`, `PATCH /api/declarations/{id}`                      |
+| Matching     | `POST /api/matches?lostId=`, `GET /api/matches?declarationId=`, `GET /api/matches/{id}`                                                               |
+| Réclamations | `POST /api/claims`, `GET /api/claims/{id}`, `GET /api/claims?demandeurId=`, `PATCH /api/claims/{id}/decision`                                         |
+| Restitutions | `POST /api/returns?claimId=&slot=&pointAccueil=` + `Idempotency-Key`, `GET /api/returns`, `GET /api/returns/{id}`, `PATCH /api/returns/{id}/complete` |
 
-L’initialisation crée une fois les secrets dans `.env`, exclu de Git. Elle ne remplace
-pas un fichier existant. Le lancement de toute l’architecture se fait ensuite avec
-une seule commande Compose. La compilation Maven se fait dans les Dockerfiles :
-aucun JAR à construire ou copier manuellement avant Docker.
-
-| Accès Windows | Usage |
-|---|---|
-| `http://localhost:9000/api/...` | API métier, JWT obligatoire |
-| `http://localhost:8761` | Eureka, interface technique locale |
-| `http://localhost:8888` | Config Server, accès technique local |
-| `http://localhost:8080` | Keycloak, realm `lostloop` |
-
-Les quatre API métier et les quatre bases PostgreSQL restent sur le réseau interne.
-Chaque service possède sa propre base, son compte et son mot de passe. Les volumes
-conservent les données. `docker compose down` arrête l’ensemble sans effacer ces volumes.
-`down -v` efface les données : il ne sert pas à un simple redémarrage.
-
-## Contrats REST publics
-
-| Service | Requêtes principales |
-|---|---|
-| Déclarations | `POST /api/declarations`, `GET /api/declarations?type=&categorie=`, `GET /api/declarations/{id}`, `PATCH /api/declarations/{id}` |
-| Matching | `POST /api/matches?lostId=`, `GET /api/matches?declarationId=`, `GET /api/matches/{id}` |
-| Réclamations | `POST /api/claims`, `GET /api/claims/{id}`, `GET /api/claims?demandeurId=`, `PATCH /api/claims/{id}/decision` |
-| Restitutions | `POST /api/returns?claimId=&slot=&pointAccueil=` avec `Idempotency-Key`, `GET /api/returns/{id}`, `GET /api/returns?claimId=`, `PATCH /api/returns/{id}/complete` |
-
-Les routes internes sont identiques sans `/api`. Les attributs Déclaration `category`,
-`location`, `date`, `status`, `auteurId` et la décision `ACCEPTEE` correspondent aux DTO
-de Zineddine. La query string de filtre reste `categorie`. Le score n’est jamais une
-preuve de propriété : le gestionnaire prend une décision motivée.
+Sans filtre, un étudiant voit uniquement ses réclamations et ses restitutions ; un
+gestionnaire peut consulter la file complète. Une demande explicite concernant la
+réclamation d’un autre étudiant reste refusée. Les décisions et remises exigent le rôle
+GESTIONNAIRE. Gateway et services vérifient le JWT, son issuer, son audience et son
+expiration. L’identité `uid` est issue du token signé, jamais d’un auteur librement
+fourni dans un JSON.
 
 Exemple de déclaration :
 
 ```json
-{"type":"PERDU","category":"Telephone","description":"Telephone noir, exemple fictif","location":"Bibliotheque","date":"2027-01-01"}
+{
+  "type": "PERDU",
+  "category": "Téléphone",
+  "description": "Téléphone noir, exemple fictif",
+  "location": "Bibliothèque",
+  "date": "2027-01-02"
+}
 ```
 
 Exemple de réclamation :
 
 ```json
-{"lostId":1,"foundId":2,"proof":"Detail confidentiel fictif justifiant la propriete"}
+{ "lostId": 1, "foundId": 2, "proof": "Détail confidentiel fictif à vérifier" }
 ```
 
-Exemple de décision, uniquement par le gestionnaire :
+Décision du gestionnaire :
 
 ```json
-{"decision":"ACCEPTEE","motif":"Justificatif examine et coherent"}
+{ "decision": "ACCEPTEE", "motif": "Justificatif examiné et cohérent" }
 ```
 
-La modification d’une déclaration attend ses nouveaux champs et sa `version` courante.
-La clôture après remise n’est pas un champ librement modifiable par un étudiant.
+La modification d’une déclaration exige sa `version` courante. Un étudiant ne peut pas
+la clôturer arbitrairement. Les contraintes uniques interdisent deux réclamations
+acceptées ou deux rendez-vous actifs pour le même objet. Une réclamation ne peut
+programmer qu’une restitution. Les remises simultanées sont sérialisées par verrou de
+ligne et ne produisent qu’un événement outbox. Une clé d’idempotence réutilisée avec
+un autre contenu est refusée avec 409.
 
-## Authentification et confidentialité
+## Résilience et événements
 
-Keycloak est fourni en mode développement local, pour ce prototype. Les utilisateurs
-humains `salim` (uid 101), `zineddine` (uid 102) et `gestionnaire` (uid 900) utilisent
-les mots de passe `STUDENT_PASSWORD` et `MANAGER_PASSWORD` du fichier privé `.env`.
-L’administration Keycloak utilise `admin` et `KEYCLOAK_ADMIN_PASSWORD`.
+Les quatre dépendances Feign sont Matching → Déclarations, Réclamations → Déclarations,
+Restitutions → Réclamations et Restitutions → Déclarations. Les délais sont 500 ms de
+connexion et 800 ms de lecture. Seuls les **GET distants transitoirement en échec** sont
+réessayés, deux tentatives au total séparées de 100 ms. Le retry est dans un bean séparé,
+à l’intérieur du circuit breaker ; les écritures métier restent hors de cette reprise.
+Les 4xx ne sont pas réessayées et ne comptent pas comme panne dans les circuits.
 
-Dans Postman, configurer OAuth 2.0 / Authorization Code avec PKCE S256 :
+Circuits : fenêtre 10 appels, minimum 5, seuil 50 %, ouverture 10 s, deux appels en
+semi-ouvert. Un circuit ouvert ou une panne persistante produit 503, sans faux succès.
 
-- client : `lostloop-postman`, sans secret ; scope : `openid lostloop-api` ;
-- autorisation : `http://localhost:8080/realms/lostloop/protocol/openid-connect/auth` ;
-- token : `http://localhost:8080/realms/lostloop/protocol/openid-connect/token` ;
-- callback : `https://oauth.pstmn.io/v1/callback`.
+La confirmation enregistre `TERMINE` et `ObjetRestitue` dans une même transaction.
+L’outbox publie sur `objets.restitues.v1` après acquittement Kafka. Un message non
+acquitté reste à publier. La livraison peut être répétée ; chaque consommateur déduplique
+`eventId` dans sa base, dans la même transaction que la mise à jour métier. Le message
+contient les identifiants métier et la date, pas la preuve ni le token.
 
-Gateway et les services valident signature, issuer, audience et expiration. L’identité
-applicative `uid` est lue dans le JWT signé, jamais dans un identifiant de demandeur
-fourni librement dans le JSON. Les preuves ne sont lisibles que par leur demandeur
-ou un gestionnaire. Les confirmations et décisions exigent le rôle gestionnaire.
-Les en-têtes Bearer sont transmis aux appels Feign ; le logging Feign est désactivé.
+Circuit Breaker, Retry, Kafka et Outbox sont les patterns avancés retenus. Le mail cite
+également CQRS, Event Sourcing et RabbitMQ comme exemples possibles ; ils ne sont pas
+des dépendances supplémentaires de cette architecture.
 
-Les clients confidentiels `test-etudiant` et `test-gestionnaire` sont des identités
-d’automatisation réservées aux données fictives de démonstration. Leurs secrets restent
-dans `.env`. Ils permettent les tests reproductibles sans simuler une connexion humaine.
-Ils ne remplacent pas les utilisateurs humains ni un mécanisme d’inscription réel.
+## Monitoring, logs et traces
 
-## Résilience et concurrence
+Dans Grafana, ouvrir **Dashboards → LostLoop → Santé, performances et événements**.
+Les sources Prometheus, Loki et Tempo et le dashboard sont provisionnés automatiquement.
 
-Au moins quatre appels interservices sont présents : Matching vers Déclarations,
-Réclamations vers Déclarations, et Restitutions vers Réclamations puis Déclarations.
-Les timeouts sont 500 ms de connexion et 800 ms de lecture. Les circuits utilisent
-une fenêtre de 10 appels, minimum 5, seuil 50 %, pause 10 s et 2 essais en demi-ouvert.
-Les erreurs 4xx sont propagées et ignorées par les compteurs de panne ; une panne réseau
-ou un circuit ouvert produit 503, sans validation ou programmation fictive.
+- Prometheus : instances disponibles, latence p95, débit, erreurs, circuits, reprises,
+  mémoire JVM et événements outbox en attente. Les alertes sont visibles dans Prometheus.
+- Loki : logs JSON des sept applications Java, collectés par Alloy dans un volume
+  partagé en lecture seule. Aucun accès au socket Docker n’est accordé au collecteur.
+- Tempo : traces HTTP distribuées et instrumentation Feign/Kafka. Les lignes de logs
+  contiennent `traceId` / `spanId`. Le lien TraceID de Loki ouvre la trace correspondante.
+- Les identifiants `returnId` / `claimId` / `eventId` permettent de suivre les événements.
+  L’outbox étant publiée plus tard par un job, sa publication constitue un nouveau
+  contexte d’exécution ; elle n’est pas présentée comme un unique span HTTP continu.
 
-Les écritures HTTP ne sont pas automatiquement réessayées. Les contraintes uniques en
-base interdisent deux réclamations acceptées et deux restitutions actives pour le même
-objet. Une réclamation ne peut programmer qu’une restitution. Une clé d’idempotence
-réutilisée avec un contenu différent produit 409. Les confirmations simultanées sont
-sérialisées par un verrou de ligne et ne créent qu’un événement outbox.
+Les métriques et graphiques affichent les données réellement reçues. Les logs HTTP
+contiennent méthode, modèle de route, statut et durée, sans corps, requête, preuve ou
+en-tête d’authentification. Les logs tournent et leur taille est limitée.
 
-## Kafka et persistance des événements
+## Config Server et démarrage
 
-`PATCH /returns/{id}/complete` enregistre `TERMINE` et l’événement outbox dans la
-même transaction PostgreSQL. Un producteur périodique publie `ObjetRestitue` sur
-`objets.restitues.v1`. Kafka arrêté, la remise reste enregistrée et l’événement reste
-à publier. Un envoi peut être répété après une panne : ce n’est pas une garantie
-« exactly once ». Les consommateurs mémorisent `eventId` dans leur propre base.
-Ils clôturent les déclarations et retirent les correspondances dans la même transaction
-que cette mémorisation. Le payload n’inclut pas la preuve ni les coordonnées personnelles.
+Le gitlink initial `config-repo` était sans contenu récupérable ni `.gitmodules`.
+Les configurations sont maintenant de vrais fichiers du dépôt. Le Dockerfile Config
+Server en construit un snapshot Git local, branche `main`, lu par le backend Git.
+Les secrets restent des références aux variables d’environnement. Une modification de
+configuration nécessite reconstruction de l’image Config Server et redémarrage des clients.
 
-## Configuration, métriques et tests
+Ordre : préparation des volumes → Eureka → Config Server ; les bases, Kafka et Keycloak
+peuvent démarrer en parallèle. Les services métier attendent leurs dépendances saines.
+La Gateway attend les services métier. La tâche `realm-setup` ajoute ou met à jour
+uniquement le client web, même si le realm existait déjà ; les comptes sont conservés.
+Le front attend la Gateway et cette tâche. Les composants d’observabilité peuvent démarrer
+indépendamment du parcours métier.
 
-Le socle est aligné sur le Word : Java 21, Spring Boot 4.1.1, Spring Cloud 2025.1.3.
-`config-repo` était un gitlink sans `.gitmodules` ni contenu récupérable. Il contient
-maintenant de vrais fichiers suivis par le dépôt principal. Le Dockerfile Config Server
-en fabrique un snapshot Git local avec branche `main` ; le serveur utilise bien le backend
-Git. Après modification des configurations, reconstruire Config Server et redémarrer les
-clients pour les recharger. Les secrets restent dans les variables d’environnement.
-
-Pour une deuxième instance Déclarations :
-
-```powershell
-docker compose --profile replicas up --build -d --wait
-```
-
-Appeler plusieurs fois `GET /api/declarations/instance` avec un JWT pour observer les
-identifiants d’instances. Les deux instances partagent `declaration_db`, qui appartient
-au même service logique.
-
-Pour les métriques :
-
-```powershell
-docker compose --profile observability up -d prometheus
-```
-
-Prometheus est sur `http://localhost:9090`. Observer disponibilité, latence, erreurs,
-circuits Resilience4j et `lostloop_outbox_pending`. La mise en place d’un backend de
-traces OpenTelemetry reste une extension distincte ; ne pas la présenter comme validée.
-
-Tests Java : `mvn verify`. Les tests utilisent H2, pas les bases de démonstration.
-Parcours réel REST / Feign / sécurité / Kafka, une fois Compose opérationnel :
+## Tests locaux et CI/CD
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\outils\Verifier_LostLoop.ps1
+python .\outils\verifier_observabilite.py
 ```
 
-Le fichier `verification.local.json` est écrit uniquement après réussite des contrôles.
-Il ne contient pas de token. Pour les objectifs de performance, l’outil facultatif
-`outils/mesurer_performance.py` mesure réellement 100 lectures avec 10 workers ; il
-n’invente pas de résultats. Les captures, essais de panne, persistance après redémarrage
-et mesures chiffrées doivent être réalisés sur l’installation qui sera présentée.
+Le premier parcours vérifie REST, Feign, rôles, idempotence et propagation Kafka. Le
+second attend de vraies métriques, une trace traversant trois services et ses logs
+corrélés. Les rapports `verification.local.json` et `observability.local.json` sont
+écrits seulement après réussite et ne contiennent pas de secrets.
 
-## Intégrer dans le dépôt du binôme
+Tests Java : `mvn verify`. Frontend : `npm ci`, `npm test`, `npm run build`, puis
+`npm run test:e2e` dans `frontend` après installation du navigateur Playwright et
+démarrage de Compose. L’outil facultatif `mesurer_performance.py` mesure les objectifs
+p95 avec dix workers ; aucun résultat chiffré n’est inventé.
 
-La branche d’intégration conserve l’historique initial de Zineddine. Après revue et tests
-sur votre machine, publier une branche puis ouvrir une pull request vers `main`.
-Un accès collaborateur au dépôt est nécessaire pour pousser directement une branche.
-Le workflow GitHub Actions exécute `mvn verify` et vérifie la syntaxe Compose à chaque push
-ou pull request. Le code d’intégration local n’a pas été poussé automatiquement sur GitHub.
+GitHub Actions exécute Java, frontend, configuration, parcours Docker, observabilité
+et parcours navigateur à chaque push ou pull request. Sur `main`, les images GHCR ne
+sont publiées qu’après réussite. Elles portent le tag `sha-<commit complet>`. Aucune
+publication distante n’est considérée comme exécutée avant connexion et succès de la CI.
+Le fichier `docker-compose.images.yml` permet de lancer ces images avec `--no-build` ;
+voir [EXCELLENCE.md](EXCELLENCE.md).
+
+## Arrêter, diagnostiquer et préparer la soutenance
+
+`docker compose down` conserve les données. `down -v` les efface et ne sert pas à un
+simple redémarrage. En cas de panne : `docker compose ps`, puis
+`docker compose logs --no-color --tail=100 <service>`.
+
+Les services exposés sont configurés pour une démonstration locale. Keycloak `start-dev`
+et le trafic HTTP local ne constituent pas une configuration de production publique.
+
+[VALIDATION.md](VALIDATION.md) distingue les tests exécutés des essais restant à lancer.
+[INTEGRATION_WINDOWS.md](INTEGRATION_WINDOWS.md) explique la récupération et la mise à
+jour sans écraser le travail du binôme. [EXCELLENCE.md](EXCELLENCE.md) relie les pistes
+du mail au code. Présentation finale, captures de votre installation et remise au
+professeur sont à préparer après validation de votre exécution.

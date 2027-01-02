@@ -1,6 +1,8 @@
-
 package com.lostloop.returnservice.client;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class DeclarationDTO {
 
     private Long id;

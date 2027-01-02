@@ -3,18 +3,30 @@ services:
   eureka-server:
     restart: unless-stopped
     networks: &id001
-    - lostloop-network
+      - lostloop-network
     build: ./ms-eureka-server
     ports:
-    - 127.0.0.1:8761:8761
+      - 127.0.0.1:8761:8761
     healthcheck:
       test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:8761/actuator/health >/dev/null
+        - CMD-SHELL
+        - curl -fsS http://localhost:8761/actuator/health >/dev/null
       interval: 5s
       timeout: 5s
       start_period: 40s
       retries: 40
+    environment:
+      LOG_ROOT: /logs
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+    depends_on:
+      logs-init: &id002
+        condition: service_completed_successfully
   config-server:
     restart: unless-stopped
     networks: *id001
@@ -22,49 +34,58 @@ services:
       context: .
       dockerfile: ms-config-server/Dockerfile
     ports:
-    - 127.0.0.1:8888:8888
+      - 127.0.0.1:8888:8888
     environment:
       EUREKA_URL: http://eureka-server:8761/eureka/
+      LOG_ROOT: /logs
     depends_on:
       eureka-server:
         condition: service_healthy
+      logs-init: *id002
     healthcheck:
       test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:8888/actuator/health >/dev/null
+        - CMD-SHELL
+        - curl -fsS http://localhost:8888/actuator/health >/dev/null
       interval: 5s
       timeout: 5s
       start_period: 40s
       retries: 40
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
   keycloak:
     restart: unless-stopped
     networks: *id001
     image: quay.io/keycloak/keycloak:26.8.4
     command:
-    - start-dev
-    - --import-realm
+      - start-dev
+      - --import-realm
     ports:
-    - 127.0.0.1:8080:8080
+      - 127.0.0.1:8080:8080
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run Initialiser_LostLoop.ps1}
       KC_HOSTNAME: http://localhost:8080
-      KC_HEALTH_ENABLED: 'true'
+      KC_HEALTH_ENABLED: "true"
       JAVA_OPTS_KC_HEAP: -Xms128m -Xmx512m
       STUDENT_PASSWORD: ${STUDENT_PASSWORD:?Run Initialiser_LostLoop.ps1}
       MANAGER_PASSWORD: ${MANAGER_PASSWORD:?Run Initialiser_LostLoop.ps1}
       STUDENT_TEST_SECRET: ${STUDENT_TEST_SECRET:?Run Initialiser_LostLoop.ps1}
       MANAGER_TEST_SECRET: ${MANAGER_TEST_SECRET:?Run Initialiser_LostLoop.ps1}
     volumes:
-    - keycloak-data:/opt/keycloak/data
-    - ./infra/keycloak:/opt/keycloak/data/import:ro
+      - keycloak-data:/opt/keycloak/data
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
     healthcheck:
       test:
-      - CMD
-      - bash
-      - -ec
-      - exec 3<>/dev/tcp/127.0.0.1/9000; printf 'HEAD /health/ready HTTP/1.0\r\n\r\n'
-        >&3; read -r line <&3; [[ "$$line" == *' 200 '* ]]
+        - CMD
+        - bash
+        - -ec
+        - exec 3<>/dev/tcp/127.0.0.1/9000; printf 'HEAD /health/ready HTTP/1.0\r\n\r\n'
+          >&3; read -r line <&3; [[ "$$line" == *' 200 '* ]]
       interval: 5s
       timeout: 5s
       start_period: 40s
@@ -74,27 +95,27 @@ services:
     networks: *id001
     image: apache/kafka:4.1.0
     environment:
-      KAFKA_NODE_ID: '1'
+      KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
-    - kafka-data:/var/lib/kafka/data
+      - kafka-data:/var/lib/kafka/data
     healthcheck:
       test:
-      - CMD-SHELL
-      - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null
-        2>&1
+        - CMD-SHELL
+        - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null
+          2>&1
       interval: 10s
       timeout: 10s
       start_period: 40s
@@ -108,11 +129,11 @@ services:
       POSTGRES_USER: lostloop
       POSTGRES_PASSWORD: ${DECLARATION_DB_PASSWORD:?Run Initialiser_LostLoop.ps1}
     volumes:
-    - declaration-db-data:/var/lib/postgresql/data
+      - declaration-db-data:/var/lib/postgresql/data
     healthcheck:
       test:
-      - CMD-SHELL
-      - pg_isready -U lostloop -d "$${POSTGRES_DB}"
+        - CMD-SHELL
+        - pg_isready -U lostloop -d "$${POSTGRES_DB}"
       interval: 5s
       timeout: 5s
       retries: 30
@@ -121,7 +142,7 @@ services:
     networks: *id001
     image: lostloop-declaration:local
     build: ./ms-declaration-service
-    environment: &id002
+    environment: &id003
       CONFIG_IMPORT: configserver:http://config-server:8888
       EUREKA_URL: http://eureka-server:8761/eureka/
       JWT_ISSUER: http://localhost:8080/realms/lostloop
@@ -130,7 +151,8 @@ services:
       DB_USER: lostloop
       DB_PASSWORD: ${DECLARATION_DB_PASSWORD}
       KAFKA_SERVERS: kafka:9092
-    depends_on: &id003
+      LOG_ROOT: /logs
+    depends_on: &id004
       declaration-db:
         condition: service_healthy
       config-server:
@@ -139,14 +161,22 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
-    healthcheck: &id004
+      logs-init: *id002
+    healthcheck: &id005
       test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:8081/actuator/health >/dev/null
+        - CMD-SHELL
+        - curl -fsS http://localhost:8081/actuator/health >/dev/null
       interval: 5s
       timeout: 5s
       start_period: 40s
       retries: 40
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
   claim-db:
     restart: unless-stopped
     networks: *id001
@@ -156,11 +186,11 @@ services:
       POSTGRES_USER: lostloop
       POSTGRES_PASSWORD: ${CLAIM_DB_PASSWORD:?Run Initialiser_LostLoop.ps1}
     volumes:
-    - claim-db-data:/var/lib/postgresql/data
+      - claim-db-data:/var/lib/postgresql/data
     healthcheck:
       test:
-      - CMD-SHELL
-      - pg_isready -U lostloop -d "$${POSTGRES_DB}"
+        - CMD-SHELL
+        - pg_isready -U lostloop -d "$${POSTGRES_DB}"
       interval: 5s
       timeout: 5s
       retries: 30
@@ -178,6 +208,7 @@ services:
       DB_USER: lostloop
       DB_PASSWORD: ${CLAIM_DB_PASSWORD}
       KAFKA_SERVERS: kafka:9092
+      LOG_ROOT: /logs
     depends_on:
       claim-db:
         condition: service_healthy
@@ -187,14 +218,22 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      logs-init: *id002
     healthcheck:
       test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:8084/actuator/health >/dev/null
+        - CMD-SHELL
+        - curl -fsS http://localhost:8084/actuator/health >/dev/null
       interval: 5s
       timeout: 5s
       start_period: 40s
       retries: 40
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
   matching-db:
     restart: unless-stopped
     networks: *id001
@@ -204,11 +243,11 @@ services:
       POSTGRES_USER: lostloop
       POSTGRES_PASSWORD: ${MATCHING_DB_PASSWORD:?Run Initialiser_LostLoop.ps1}
     volumes:
-    - matching-db-data:/var/lib/postgresql/data
+      - matching-db-data:/var/lib/postgresql/data
     healthcheck:
       test:
-      - CMD-SHELL
-      - pg_isready -U lostloop -d "$${POSTGRES_DB}"
+        - CMD-SHELL
+        - pg_isready -U lostloop -d "$${POSTGRES_DB}"
       interval: 5s
       timeout: 5s
       retries: 30
@@ -226,6 +265,7 @@ services:
       DB_USER: lostloop
       DB_PASSWORD: ${MATCHING_DB_PASSWORD}
       KAFKA_SERVERS: kafka:9092
+      LOG_ROOT: /logs
     depends_on:
       matching-db:
         condition: service_healthy
@@ -235,14 +275,22 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      logs-init: *id002
     healthcheck:
       test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:8082/actuator/health >/dev/null
+        - CMD-SHELL
+        - curl -fsS http://localhost:8082/actuator/health >/dev/null
       interval: 5s
       timeout: 5s
       start_period: 40s
       retries: 40
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
   return-db:
     restart: unless-stopped
     networks: *id001
@@ -252,11 +300,11 @@ services:
       POSTGRES_USER: lostloop
       POSTGRES_PASSWORD: ${RETURN_DB_PASSWORD:?Run Initialiser_LostLoop.ps1}
     volumes:
-    - return-db-data:/var/lib/postgresql/data
+      - return-db-data:/var/lib/postgresql/data
     healthcheck:
       test:
-      - CMD-SHELL
-      - pg_isready -U lostloop -d "$${POSTGRES_DB}"
+        - CMD-SHELL
+        - pg_isready -U lostloop -d "$${POSTGRES_DB}"
       interval: 5s
       timeout: 5s
       retries: 30
@@ -274,6 +322,7 @@ services:
       DB_USER: lostloop
       DB_PASSWORD: ${RETURN_DB_PASSWORD}
       KAFKA_SERVERS: kafka:9092
+      LOG_ROOT: /logs
     depends_on:
       return-db:
         condition: service_healthy
@@ -283,35 +332,51 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      logs-init: *id002
     healthcheck:
       test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:8083/actuator/health >/dev/null
+        - CMD-SHELL
+        - curl -fsS http://localhost:8083/actuator/health >/dev/null
       interval: 5s
       timeout: 5s
       start_period: 40s
       retries: 40
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
   declaration-2:
     restart: unless-stopped
     networks: *id001
     image: lostloop-declaration:local
     build: ./ms-declaration-service
-    environment: *id002
-    depends_on: *id003
-    healthcheck: *id004
+    environment: *id003
+    depends_on: *id004
+    healthcheck: *id005
     profiles:
-    - replicas
+      - replicas
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
   gateway:
     restart: unless-stopped
     networks: *id001
     build: ./ms-gateway
     ports:
-    - 127.0.0.1:9000:9000
+      - 127.0.0.1:9000:9000
     environment:
       CONFIG_IMPORT: configserver:http://config-server:8888
       EUREKA_URL: http://eureka-server:8761/eureka/
       JWT_ISSUER: http://localhost:8080/realms/lostloop
       JWT_JWKS: http://keycloak:8080/realms/lostloop/protocol/openid-connect/certs
+      LOG_ROOT: /logs
     depends_on:
       declaration-service:
         condition: service_healthy
@@ -321,25 +386,188 @@ services:
         condition: service_healthy
       return-service:
         condition: service_healthy
+      logs-init: *id002
     healthcheck:
       test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:9000/actuator/health >/dev/null
+        - CMD-SHELL
+        - curl -fsS http://localhost:9000/actuator/health >/dev/null
       interval: 5s
       timeout: 5s
       start_period: 40s
       retries: 40
+    volumes:
+      - application-logs:/logs
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
   prometheus:
     restart: unless-stopped
     networks: *id001
-    image: prom/prometheus:v3.8.1
+    image: prom/prometheus:v3.17.0
     profiles:
-    - observability
+      - observability
     ports:
-    - 127.0.0.1:9090:9090
+      - 127.0.0.1:9090:9090
     volumes:
-    - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    - prometheus-data:/prometheus
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+      - ./infra/prometheus-rules.yml:/etc/prometheus/rules.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+  realm-setup:
+    image: python:3.13-alpine
+    user: 65534:65534
+    networks: &id006
+      - lostloop-network
+    restart: "no"
+    command:
+      - python
+      - /tools/configurer_realm.py
+    environment:
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run Initialiser_LostLoop.ps1}
+    volumes:
+      - ./outils/configurer_realm.py:/tools/configurer_realm.py:ro
+      - ./infra/keycloak:/realm:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+  frontend:
+    build: ./frontend
+    networks: *id006
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8088:8080
+    depends_on:
+      gateway:
+        condition: service_healthy
+      realm-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:8080/healthz
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  loki:
+    restart: unless-stopped
+    networks: *id006
+    profiles: &id007
+      - observability
+    image: grafana/loki:3.7.11
+    command:
+      - -config.file=/etc/loki/lostloop.yml
+    volumes:
+      - ./infra/loki.yml:/etc/loki/lostloop.yml:ro
+      - loki-data:/loki
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:3100/ready
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 30
+    depends_on:
+      observability-init: *id002
+  tempo:
+    restart: unless-stopped
+    networks: *id006
+    profiles: *id007
+    image: grafana/tempo:3.1.2
+    command:
+      - -target=all
+      - -config.file=/etc/tempo.yml
+    volumes:
+      - ./infra/tempo.yml:/etc/tempo.yml:ro
+      - tempo-data:/var/tempo
+    depends_on:
+      observability-init: *id002
+  alloy:
+    restart: unless-stopped
+    networks: *id006
+    profiles: *id007
+    image: grafana/alloy:v1.23.0
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./infra/config.alloy:/etc/alloy/config.alloy:ro
+      - application-logs:/logs:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      loki:
+        condition: service_healthy
+      observability-init: *id002
+      logs-init: *id002
+    user: 10001:10001
+  grafana:
+    restart: unless-stopped
+    networks: *id006
+    profiles: *id007
+    image: grafana/grafana:13.4.1
+    ports:
+      - 127.0.0.1:3000:3000
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Run Initialiser_LostLoop.ps1}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_healthy
+      tempo:
+        condition: service_started
+      observability-init: *id002
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://localhost:3000/api/health
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  logs-init:
+    image: alpine:3.23
+    restart: "no"
+    networks:
+      - lostloop-network
+    user: 0:0
+    command:
+      - sh
+      - -ec
+      - chown 10001:10001 /logs && chmod 750 /logs
+    volumes:
+      - application-logs:/logs
+  observability-init:
+    image: alpine:3.23
+    restart: "no"
+    profiles:
+      - observability
+    networks:
+      - lostloop-network
+    user: 0:0
+    command:
+      - sh
+      - -ec
+      - chown -R 10001:10001 /tempo /loki /alloy && chown -R 472:472 /grafana
+    volumes:
+      - tempo-data:/tempo
+      - loki-data:/loki
+      - alloy-data:/alloy
+      - grafana-data:/grafana
 networks:
   lostloop-network:
     driver: bridge
@@ -351,3 +579,8 @@ volumes:
   matching-db-data: {}
   return-db-data: {}
   prometheus-data: {}
+  application-logs: {}
+  loki-data: {}
+  tempo-data: {}
+  alloy-data: {}
+  grafana-data: {}
