@@ -1,100 +1,103 @@
-# État de validation de LostLoop
+# Tests et validation
 
-Cette version conserve l’historique initial de Zineddine et la première intégration.
-Elle complète toutes les catégories de pistes d’excellence du mail. Le binôme est
-bien autorisé. Les exigences fonctionnelles restent celles du cahier des charges
-LostLoop, le Word servant de cadre à adapter.
+Les contrôles couvrent les règles métier, les autorisations, les échanges entre
+services, la persistance et la télémétrie de LostLoop.
 
-## Vérifications exécutées dans cet environnement
+## Pipeline CI/CD
 
-| Vérification                          | Résultat constaté                                                                                                                              |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Java 21 / Boot 4.1.1 / Cloud 2025.1.3 | Sept modules compilés et packagés                                                                                                              |
-| Tests Java Maven                      | 29 tests réussis, zéro échec et zéro erreur                                                                                                    |
-| Reprise et circuit breaker            | GET réellement envoyé à un serveur HTTP de test ; reprise transitoire, limite de deux tentatives, 404 non réessayée et circuit ouvert vérifiés |
-| Confidentialité et concurrence        | Identité issue du JWT, accès étudiant/gestionnaire, preuves privées, unicité en base et confirmations simultanées vérifiés                     |
-| Consommateur d’événements             | Rejeu de la même restitution : clôture et version modifiées une seule fois, identifiant d’événement mémorisé                                   |
-| Frontend                              | Cinq tests JavaScript réussis et build de production réussi                                                                                    |
-| Navigateur                            | Accueil testé à 1440 et 390 px ; contrats UI étudiant/gestionnaire testés avec doublures OIDC/API explicites, quatre tests réussis             |
-| Mise à jour Keycloak                  | Test HTTP de création puis mise à jour du seul client web, sans journalisation des secrets                                                     |
-| Lecture JSON du test PowerShell       | Douze cas réussis sous PowerShell 7.4.13 : réponses objet et listes vides/un/deux éléments, en mode natif et avec le comportement 5.1 reproduit |
-| Disponibilité au démarrage | Sept tests réussis du helper PowerShell contre un serveur HTTP local : 503 transitoire/persistant, connexion coupée, refus 401/404, stabilité et POST unique |
-| Compose                               | `docker compose config --quiet` réussi avec le binaire officiel Compose 5.8.1                                                                  |
-| Loki 3.7.11                           | Configuration validée par le binaire officiel avec `-verify-config=true`                                                                       |
-| Alloy 1.23.0                          | Configuration validée par le binaire officiel avec `validate`                                                                                  |
-| Tempo 3.1.2                           | Configuration validée par le binaire officiel avec `-config.verify=true`                                                                       |
+Le workflow [Verify LostLoop](https://github.com/zizoman02/LostLoop/actions/workflows/verify.yml)
+exécute trois phases :
 
-Le test navigateur avec doublures vérifie les formulaires, le routage de l’interface,
-la connexion côté client, les écrans et l’absence de débordement mobile. Il ne prouve
-pas qu’un serveur Keycloak ou PostgreSQL réel fonctionne. Le test séparé
-`frontend/e2e/journey.spec.js` cible la pile réelle après démarrage Docker.
-
-Les tests Java utilisent H2. Ils vérifient la logique et les contraintes, sans remplacer
-une exécution sur PostgreSQL. Le consommateur a été appelé avec son vrai proxy
-transactionnel ; le test de rejeu ne simule pas une livraison par un broker Kafka réel.
-
-## Validation sur le PC Windows
-
-La version fonctionnelle `eb58e8a` a été exécutée sur le PC Windows le 2 janvier
-2027. Les sorties PowerShell reçues et le parcours manuel confirmé établissent les
-résultats suivants :
-
-| Vérification réelle | Résultat constaté |
+| Job | Contrôles |
 | --- | --- |
-| Construction des images | Huit images applicatives et l’image Loki corrigée construites avec Docker |
-| Démarrage complet | Vingt conteneurs durables démarrés ; trois tâches d’initialisation terminées ; deux instances Déclarations présentes |
-| REST, Feign, JWT et autorisations | `Verifier_LostLoop.ps1` réussi, y compris refus 401 anonyme et 403 étudiant sur la décision |
-| Idempotence | Rendez-vous rejoué sans doublon et confirmation répétée sans changement de date |
-| Propagation Kafka | Événement outbox publié, déclarations clôturées et correspondances actives retirées ; résultat PASS du parcours |
-| Métriques, traces et logs | `verifier_observabilite.py` réussi : huit cibles Java, trace Gateway → Matching → Déclarations, logs corrélés et dashboard Grafana |
-| Interface et vraie authentification | Parcours manuel confirmé : connexion Salim, déclarations, correspondance, réclamation, décision du gestionnaire, rendez-vous et remise confirmée |
-| Persistance | `docker compose down`, puis `docker compose up -d --wait` réussis ; déclarations et remise confirmée toujours présentes après reconnexion |
+| `verify` | Compilation Java, tests, build React, outils PowerShell/Python et configuration des conteneurs |
+| `integration` | Démarrage Docker, parcours REST, Kafka, observabilité et parcours navigateur |
+| `images` | Construction et publication des neuf images dans GHCR après succès sur `main` |
 
-Les rapports `verification.local.json` et `observability.local.json` sont générés
-sur ce PC après réussite. Ils restent locaux et ne contiennent ni token ni mot de
-passe. Ils ne sont pas remplacés par des résultats préremplis dans les archives.
+Exécution de référence : [CI réussie pour `cf8a72d`](https://github.com/zizoman02/LostLoop/actions/runs/53334553249).
+Les deux phases de tests et les neuf publications d’images sont réussies.
 
-Les corrections validées concernent le runtime de la sonde Loki, le chemin de
-stockage Alloy accessible à l’UID 10001 et l’énumération des réponses JSON dans le
-test Windows PowerShell 5.1. Elles conservent les volumes et l’exécution non
-privilégiée des collecteurs.
+## Couverture des tests
 
-## Vérifications et publication restantes
+| Domaine | Contrôles |
+| --- | --- |
+| Java | 29 tests : règles métier, accès, contraintes d’unicité, concurrence, idempotence et rejeu d’événements |
+| Résilience HTTP | Reprise limitée des GET, refus 404 non réessayé, indisponibilité et circuit ouvert |
+| Frontend | Tests JavaScript, build de production et formulaires étudiant/gestionnaire |
+| Navigateur | Rendu adaptatif, contrats UI avec doublures OIDC/API et parcours complet avec les services réels |
+| Réponses JSON | Objets et listes vides/un/deux éléments, avec comportements PowerShell natif et compatible 5.1 |
+| Disponibilité | 503 transitoire ou persistant, connexion interrompue, refus 401/404, stabilité des routes et écriture unique |
+| Keycloak | Création et mise à jour du client web sans modification des comptes existants |
+| Télémétrie | Cibles Prometheus, trace distribuée, logs corrélés et dashboard Grafana |
 
-La branche a été publiée et la première [exécution GitHub Actions](https://github.com/zizoman02/LostLoop/actions/runs/53311785406)
-sur `d4e5307` a réussi le job `verify` : tests Java, frontend, outils et configurations.
-Le job `integration` a construit et démarré la pile complète, puis a échoué sur le
-premier appel authentifié à `/api/declarations`, avec un HTTP 503 immédiatement
-après le démarrage. Ce résultat est compatible avec le délai de convergence du
-routage Eureka ; il ne constitue pas une validation de l’intégration distante.
+Les tests Java utilisent H2. Le job `integration` utilise les bases PostgreSQL,
+le broker Kafka et le serveur Keycloak démarrés par Docker Compose. Les tests
+navigateur avec doublures sont distincts du parcours exécuté sur la pile réelle.
 
-Le script attend désormais la disponibilité stable des quatre routes par des GET
-authentifiés avant de créer les données : limite de 180 secondes, dont 35 secondes
-de stabilité. Les 4xx ne sont pas masqués et les écritures ne sont pas réessayées.
-Les tests de cette attente réussissent contre un serveur HTTP local. Le workflow
-ajoute les logs des services lors d’un échec. La nouvelle exécution distante reste
-à confirmer ; aucun succès d’intégration n’est annoncé avant son résultat.
+## Parcours automatique
 
-Le pipeline vérifie aussi l’observabilité et le parcours navigateur automatisé.
-Les images GHCR ne sont publiées qu’après réussite sur `main`.
+Après le démarrage des services :
 
-Le parcours navigateur sur la pile réelle a été validé manuellement. Le test
-Playwright réel `frontend/e2e/journey.spec.js` reste à exécuter automatiquement sur
-le PC ou dans la CI ; les quatre tests avec doublures déjà exécutés sont distincts.
-Les mesures p95 et les essais de panne de la pile complète décrits dans `GUIDE.md`
-restent à relever s’ils sont réalisés. Les tests Java de reprise et de circuit
-breaker déjà réussis utilisent un vrai serveur HTTP de test, sans arrêter les
-conteneurs de cette installation.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\outils\Verifier_LostLoop.ps1
+python .\outils\verifier_observabilite.py
+```
 
-L’environnement de préparation dispose de Java, Node et d’un navigateur, mais pas
-de moteur Docker. Les validations Docker ci-dessus proviennent du PC Windows.
-Aucun succès du job d’intégration distante ni publication GHCR n’est présenté
-comme déjà acquis.
+Le parcours REST vérifie :
 
-## Limites du prototype
+- le refus des appels anonymes ;
+- la création des déclarations et des correspondances ;
+- le dépôt d’une réclamation et les droits de décision ;
+- les appels OpenFeign ;
+- la programmation idempotente du rendez-vous ;
+- la confirmation idempotente de la remise ;
+- la publication Kafka, la clôture et le retrait des correspondances actives.
 
-Keycloak tourne en mode développement et les accès sont locaux. Les exemples de
-compte sont des identités de démonstration ; les secrets sont générés dans `.env`.
-L’outbox fournit une publication au moins une fois avec déduplication métier, pas
-une garantie globale « exactly once ». Les mises à jour Kafka sont asynchrones.
-Les traces de l’outbox démarrent dans le contexte du job, distinct de la requête HTTP.
+Le contrôle d’observabilité vérifie les huit cibles Java, une trace
+Gateway → Matching → Déclarations, ses logs corrélés et le dashboard.
+
+Le test de disponibilité précède les créations. Il sonde les routes par GET,
+avec une limite de 180 secondes et une fenêtre de stabilité de 35 secondes.
+Une erreur 4xx interrompt immédiatement cette phase ; les écritures métier
+ne sont pas réessayées.
+
+## Tests du navigateur
+
+Prérequis : Node 24, services Docker démarrés et identifiants locaux dans `.env`.
+
+```powershell
+cd frontend
+npm ci
+npx playwright install chromium
+npm run test:e2e
+cd ..
+```
+
+Le parcours réel couvre les connexions étudiant et gestionnaire, les déclarations,
+la correspondance, la preuve, la décision, le rendez-vous et la remise confirmée.
+Il utilise des données de test et vérifie aussi l’affichage mobile.
+
+## Rapports
+
+| Fichier | Contenu |
+| --- | --- |
+| `verification.local.json` | Résultats du parcours métier et identifiants des ressources testées |
+| `observability.local.json` | Résultats des contrôles de métriques, traces et logs |
+| `performance.local.json` | Mesures produites par l’outil de performance |
+
+Les deux premiers rapports sont écrits après réussite des contrôles concernés.
+Ils ne contiennent ni token ni mot de passe. Le workflow conserve les rapports
+et les résultats Playwright dans l’artefact `lostloop-validation`.
+
+## Persistance et mesures
+
+La conservation des déclarations et des restitutions après `docker compose down`
+puis `docker compose up -d --wait` a été vérifiée sur Windows.
+
+Les mesures de performance dépendent de l’installation et de la charge. L’outil
+`outils/mesurer_performance.py` produit les temps observés et la latence p95 ;
+les valeurs doivent être lues dans le rapport correspondant.
+
+L’outbox assure une publication au moins une fois avec déduplication métier.
+Les traitements Kafka sont asynchrones. La publication de l’outbox possède son
+propre contexte de trace, distinct de la requête HTTP qui confirme la remise.

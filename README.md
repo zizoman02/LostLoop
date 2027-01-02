@@ -4,27 +4,23 @@ LostLoop relie une déclaration d’objet perdu à une déclaration d’objet tr
 organise une restitution vérifiée par le gestionnaire. Le score de matching aide à
 chercher ; une décision humaine motivée reste nécessaire pour prouver la propriété.
 
-Cette branche complète le dépôt de Zineddine (`c9fd13a`) selon votre cahier des
-charges et le mail de la prof. Le binôme Salim Jridi / Zineddine Mejri est autorisé.
-Le Word fournit le cadre d’architecture à adapter au sujet LostLoop.
+## Services
 
-## Répartition
+| Service | Fonction | Base de données |
+| --- | --- | --- |
+| Déclarations | Publier et modifier les objets perdus ou trouvés | `declaration_db` |
+| Matching | Calculer et consulter les correspondances | `matching_db` |
+| Réclamations | Déposer une preuve et enregistrer une décision motivée | `claim_db` |
+| Restitutions | Organiser le rendez-vous et confirmer la remise | `return_db` |
 
-| Responsable prévu | Composants                                                                        |
-| ----------------- | --------------------------------------------------------------------------------- |
-| Salim Jridi       | Déclarations, Réclamations, Gateway, intégration et validation                    |
-| Zineddine Mejri   | Matching, Restitutions, Eureka et Config Server                                   |
-| Binôme            | Contrats, résilience, événements, interface, monitoring, Compose et démonstration |
-
-Les services Matching et Restitutions et leurs contrats viennent du dépôt initial.
-Le calcul du score est conservé. L’intégration ajoute les autres services et complète
-la sécurité, la persistance, la concurrence et les événements.
+La Gateway centralise les accès. Eureka assure la découverte des instances et
+Config Server distribue leurs propriétés. Keycloak gère les identités, Kafka
+propage les événements et l’interface React permet de suivre le parcours complet.
 
 ## Lancement complet sous Windows
 
-Prérequis : Git et Docker Desktop, conteneurs Linux. Arrêter les anciens TPs occupant
-8761, 8888, 8080 ou 9000. Les anciens services Student/Reservation/Candidats/Jobs sont
-des exercices distincts et ne doivent pas être copiés dans LostLoop.
+Prérequis : Git et Docker Desktop avec les conteneurs Linux activés. Les ports
+8761, 8888, 8080, 9000, 8088, 3000 et 9090 doivent être disponibles.
 
 Après récupération du code, depuis son dossier :
 
@@ -173,10 +169,6 @@ acquitté reste à publier. La livraison peut être répétée ; chaque consomma
 `eventId` dans sa base, dans la même transaction que la mise à jour métier. Le message
 contient les identifiants métier et la date, pas la preuve ni le token.
 
-Circuit Breaker, Retry, Kafka et Outbox sont les patterns avancés retenus. Le mail cite
-également CQRS, Event Sourcing et RabbitMQ comme exemples possibles ; ils ne sont pas
-des dépendances supplémentaires de cette architecture.
-
 ## Monitoring, logs et traces
 
 Dans Grafana, ouvrir **Dashboards → LostLoop → Santé, performances et événements**.
@@ -202,9 +194,9 @@ exec, car l’image officielle minimale ne fournit pas de shell.
 
 ## Config Server et démarrage
 
-Le gitlink initial `config-repo` était sans contenu récupérable ni `.gitmodules`.
-Les configurations sont maintenant de vrais fichiers du dépôt. Le Dockerfile Config
-Server en construit un snapshot Git local, branche `main`, lu par le backend Git.
+Le répertoire `config-repo` contient les propriétés partagées et celles des services.
+Le Dockerfile Config Server construit un dépôt Git local, branche `main`, que le
+serveur utilise comme source de configuration.
 Les secrets restent des références aux variables d’environnement. Une modification de
 configuration nécessite reconstruction de l’image Config Server et redémarrage des clients.
 
@@ -236,13 +228,12 @@ une seule fois. Un échec persistant reste un échec du test.
 
 Tests Java : `mvn verify`. Frontend : `npm ci`, `npm test`, `npm run build`, puis
 `npm run test:e2e` dans `frontend` après installation du navigateur Playwright et
-démarrage de Compose. L’outil facultatif `mesurer_performance.py` mesure les objectifs
-p95 avec dix workers ; aucun résultat chiffré n’est inventé.
+démarrage de Compose. L’outil `mesurer_performance.py` mesure la latence p95 avec
+dix workers et exporte les observations dans `performance.local.json`.
 
 GitHub Actions exécute Java, frontend, configuration, parcours Docker, observabilité
 et parcours navigateur à chaque push ou pull request. Sur `main`, les images GHCR ne
-sont publiées qu’après réussite. Elles portent le tag `sha-<commit complet>`. Aucune
-publication distante n’est considérée comme exécutée avant connexion et succès de la CI.
+sont publiées qu’après réussite. Elles portent le tag `sha-<commit complet>`.
 Le fichier `docker-compose.images.yml` permet de lancer ces images avec `--no-build` ;
 voir [GUIDE.md](GUIDE.md).
 
@@ -255,7 +246,8 @@ simple redémarrage. En cas de panne : `docker compose ps`, puis
 Les services exposés sont configurés pour une démonstration locale. Keycloak `start-dev`
 et le trafic HTTP local ne constituent pas une configuration de production publique.
 
-[VALIDATION.md](VALIDATION.md) distingue les tests exécutés des essais restant à lancer.
-[INTEGRATION_WINDOWS.md](INTEGRATION_WINDOWS.md) explique la récupération et la mise à
-jour sans écraser le travail du binôme. [GUIDE.md](GUIDE.md) relie les pistes
-du mail au code. Les commandes du guide permettent de poursuivre la validation sur votre installation.
+## Documentation
+
+- [Installation Windows](INSTALLATION_WINDOWS.md) : installation, configuration et mises à jour.
+- [Guide d’exploitation](GUIDE.md) : supervision, maintenance et procédures techniques.
+- [Tests et validation](VALIDATION.md) : contrôles automatiques, rapports et exécutions CI.

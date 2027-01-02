@@ -27,6 +27,6 @@ if($added -gt 0){
     [System.IO.File]::WriteAllLines($envPath,$lines,(New-Object System.Text.UTF8Encoding($false)))
 }
 Write-Host 'Configuration privee preparee. Les secrets existants sont conserves.'
-Write-Host 'Arretez les anciens TPs utilisant les ports 8761, 8888, 8080 ou 9000.'
+Write-Host 'Ports necessaires : 8761, 8888, 8080, 9000, 8088, 3000 et 9090.'
 Write-Host 'Lancement : docker compose up --build -d --wait'
 Write-Host 'Interface : http://localhost:8088 ; Grafana : http://localhost:3000'

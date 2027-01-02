@@ -503,7 +503,7 @@ services:
     command:
       - run
       # The official image restricts /var/lib/alloy to UID 473. Mount directly
-      # under / so our shared log reader UID 10001 can traverse its data path.
+      # under / so the log reader UID 10001 can traverse its data path.
       - --storage.path=/data
       - --server.http.listen-addr=0.0.0.0:12345
       - /etc/alloy/config.alloy
