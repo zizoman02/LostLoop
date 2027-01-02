@@ -1,6 +1,8 @@
 package com.lostloop.matching.service;
 
-import com.lostloop.matching.client.DeclarationClient;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 import com.lostloop.matching.dto.DeclarationDTO;
 import com.lostloop.matching.entity.Match;
 import com.lostloop.matching.repository.MatchRepository;
@@ -8,7 +10,6 @@ import com.lostloop.matching.repository.MatchRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -16,20 +17,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class MatchingServiceTest {
 
-    @Mock
-    private MatchRepository matchRepository;
+    @Mock private MatchRepository matchRepository;
 
-    @Mock
-    private DeclarationClient declarationClient;
+    @Mock private DeclarationReads declarationClient;
 
-    @InjectMocks
-    private MatchingService matchingService;
+    @InjectMocks private MatchingService matchingService;
 
     private DeclarationDTO lost;
     private DeclarationDTO found;
@@ -55,8 +50,7 @@ class MatchingServiceTest {
     void shouldReturn100WhenEverythingMatches() {
 
         when(declarationClient.getDeclaration(1L)).thenReturn(lost);
-        when(declarationClient.getDeclarations("TROUVE", "Phone"))
-                .thenReturn(List.of(found));
+        when(declarationClient.getDeclarations("TROUVE", "Phone")).thenReturn(List.of(found));
 
         when(matchRepository.saveAll(anyList()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -75,8 +69,7 @@ class MatchingServiceTest {
         found.setDate(LocalDate.of(2026, 12, 30));
 
         when(declarationClient.getDeclaration(1L)).thenReturn(lost);
-        when(declarationClient.getDeclarations("TROUVE", "Phone"))
-                .thenReturn(List.of(found));
+        when(declarationClient.getDeclarations("TROUVE", "Phone")).thenReturn(List.of(found));
 
         when(matchRepository.saveAll(anyList()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -94,13 +87,9 @@ class MatchingServiceTest {
 
         when(declarationClient.getDeclaration(1L)).thenReturn(lost);
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> matchingService.findMatches(1L)
-        );
+        assertThrows(IllegalArgumentException.class, () -> matchingService.findMatches(1L));
 
-        verify(declarationClient, never())
-                .getDeclarations(anyString(), anyString());
+        verify(declarationClient, never()).getDeclarations(anyString(), anyString());
     }
 
     @Test
@@ -109,8 +98,7 @@ class MatchingServiceTest {
         found.setDate(null);
 
         when(declarationClient.getDeclaration(1L)).thenReturn(lost);
-        when(declarationClient.getDeclarations("TROUVE", "Phone"))
-                .thenReturn(List.of(found));
+        when(declarationClient.getDeclarations("TROUVE", "Phone")).thenReturn(List.of(found));
 
         when(matchRepository.saveAll(anyList()))
                 .thenAnswer(invocation -> invocation.getArgument(0));

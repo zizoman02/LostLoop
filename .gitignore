@@ -3,3 +3,13 @@
 **/*.iml
 **/logs/
 .env
+.env.*
+!.env.example
+**/*.local.json
+
+**/node_modules/
+**/dist/
+**/playwright-report/
+**/test-results/
+**/__pycache__/
+*.pyc

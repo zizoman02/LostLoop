@@ -1,4 +1,3 @@
-
 package com.lostloop.returnservice.controller;
 
 import com.lostloop.returnservice.entity.Return;
@@ -22,20 +21,16 @@ public class ReturnController {
 
     // POST /returns
     @PostMapping
-    public Return createReturn(
+    public org.springframework.http.ResponseEntity<Return> createReturn(
             @RequestParam Long claimId,
-            @RequestParam
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime slot,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime slot,
             @RequestParam String pointAccueil,
             @RequestHeader("Idempotency-Key") String requestKey) {
 
-        return returnService.createReturn(
-                claimId,
-                slot,
-                pointAccueil,
-                requestKey
-        );
+        var created = returnService.createReturn(claimId, slot, pointAccueil, requestKey);
+        return org.springframework.http.ResponseEntity.created(
+                        java.net.URI.create("/returns/" + created.getId()))
+                .body(created);
     }
 
     // GET /returns/{id}
@@ -46,8 +41,7 @@ public class ReturnController {
 
     // GET /returns?claimId=1
     @GetMapping
-    public List<Return> getReturns(
-            @RequestParam Long claimId) {
+    public List<Return> getReturns(@RequestParam(required = false) Long claimId) {
 
         return returnService.getReturnsByClaim(claimId);
     }

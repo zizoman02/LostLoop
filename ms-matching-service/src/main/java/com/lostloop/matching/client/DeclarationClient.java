@@ -1,6 +1,7 @@
 package com.lostloop.matching.client;
 
 import com.lostloop.matching.dto.DeclarationDTO;
+
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,7 +17,5 @@ public interface DeclarationClient {
 
     @GetMapping("/declarations")
     List<DeclarationDTO> getDeclarations(
-            @RequestParam("type") String type,
-            @RequestParam("categorie") String category
-    );
+            @RequestParam("type") String type, @RequestParam("categorie") String category);
 }
