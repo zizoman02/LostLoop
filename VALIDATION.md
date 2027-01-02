@@ -17,6 +17,7 @@ LostLoop, le Word servant de cadre à adapter.
 | Frontend                              | Cinq tests JavaScript réussis et build de production réussi                                                                                    |
 | Navigateur                            | Accueil testé à 1440 et 390 px ; contrats UI étudiant/gestionnaire testés avec doublures OIDC/API explicites, quatre tests réussis             |
 | Mise à jour Keycloak                  | Test HTTP de création puis mise à jour du seul client web, sans journalisation des secrets                                                     |
+| Lecture JSON du test PowerShell       | Douze cas réussis sous PowerShell 7.4.13 : réponses objet et listes vides/un/deux éléments, en mode natif et avec le comportement 5.1 reproduit |
 | Compose                               | `docker compose config --quiet` réussi avec le binaire officiel Compose 5.8.1                                                                  |
 | Loki 3.7.11                           | Configuration validée par le binaire officiel avec `-verify-config=true`                                                                       |
 | Alloy 1.23.0                          | Configuration validée par le binaire officiel avec `validate`                                                                                  |
@@ -55,7 +56,17 @@ Le correctif monte le même volume `alloy-data` sur `/data` et utilise ce chemin
 `--storage.path`. La tâche d’initialisation continue à attribuer ce volume à l’UID
 10001 ; les données et l’exécution sans privilèges sont conservées. La validation
 Compose est exécutée ici ; le redémarrage effectif du collecteur corrigé sur le PC
-Windows reste à confirmer.
+Windows est confirmé par les logs : le collecteur démarre et suit les huit fichiers
+des sept applications Java, dont les deux instances Déclarations.
+
+Le premier parcours métier sur le PC Windows a passé les étapes REST, JWT, droits,
+appels Feign et confirmations idempotentes, puis a expiré lors de l’attente de
+clôture. Les contrôles SQL transmis ensuite montrent l’événement outbox publié et
+les deux déclarations `CLOTURE`. Le script comptait les tableaux JSON comme un
+seul élément sous Windows PowerShell 5.1, y compris une liste vide. Il énumère
+désormais explicitement la réponse JSON avant de compter les correspondances,
+efface un éventuel ancien rapport PASS au démarrage et indique les états observés
+si l’attente expire. La relance complète sur le PC Windows reste à confirmer.
 
 L’environnement dispose de Java, Node et d’un navigateur, mais **pas de moteur Docker**.
 Les images et la pile Compose complète n’y ont donc pas été démarrées. La connexion

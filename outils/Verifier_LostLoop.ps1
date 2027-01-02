@@ -1,6 +1,8 @@
 [CmdletBinding()] param([string]$BaseUrl='http://localhost:9000')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
+$reportPath=Join-Path $root 'verification.local.json'
+if(Test-Path $reportPath){Remove-Item -LiteralPath $reportPath}
 $values=@{}
 foreach($line in [System.IO.File]::ReadAllLines((Join-Path $root '.env'))){if($line -match '^([A-Z_]+)=(.+)$'){$values[$Matches[1]]=$Matches[2]}}
 function Token([string]$Client,[string]$Secret){
@@ -15,7 +17,12 @@ function Call([string]$Method,[string]$Path,[string]$Token,[object]$Body=$null,[
     $arguments=@{Method=$Method;Uri=$BaseUrl+$Path;Headers=$headers;UseBasicParsing=$true}
     if($null -ne $Body){$arguments.ContentType='application/json';$arguments.Body=$Body|ConvertTo-Json -Depth 10}
     $reply=Invoke-WebRequest @arguments
-    if($reply.Content){return $reply.Content|ConvertFrom-Json}
+    if($reply.Content){
+        # Windows PowerShell 5.1 emits a JSON array as one pipeline object,
+        # including [] which would otherwise be counted as one remaining match.
+        $parsed=$reply.Content|ConvertFrom-Json
+        foreach($item in $parsed){$item}
+    }
 }
 try{Invoke-WebRequest -UseBasicParsing -Uri ($BaseUrl+'/api/declarations')|Out-Null;throw 'Un appel anonyme a ete accepte.'}
 catch{if($null -eq $_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 401){throw}}
@@ -43,10 +50,12 @@ do {
     $declaration=Call 'Get' ('/api/declarations/'+$found.id) $student
     $remaining=@(Call 'Get' ('/api/matches?declarationId='+$lost.id) $student)
     if($declaration.status -eq 'CLOTURE' -and $remaining.Count -eq 0){break}
-    if([DateTime]::UtcNow -gt $deadline){throw 'La propagation Kafka n''est pas terminee : consulter les logs et les evenements outbox.'}
+    if([DateTime]::UtcNow -gt $deadline){
+        throw ('Attente de cloture expiree : declaration {0}, statut={1}, correspondances actives={2}. Consulter les logs et les evenements outbox.' -f $found.id,$declaration.status,$remaining.Count)
+    }
     Start-Sleep -Seconds 2
 }while($true)
 $report=[ordered]@{result='PASS';lostId=$lost.id;foundId=$found.id;claimId=$claim.id;returnId=$a.id;anonymousStatus=401;studentDecisionStatus=403;idempotentScheduling=$true;idempotentCompletion=$true;kafkaClosureObserved=$true}
-[System.IO.File]::WriteAllText((Join-Path $root 'verification.local.json'),($report|ConvertTo-Json),(New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json),(New-Object System.Text.UTF8Encoding($false)))
 Write-Host 'Parcours LostLoop verifie : REST, Feign, JWT, droits, idempotence et cloture Kafka.' -ForegroundColor Green
 Write-Host 'Le resultat reel est dans verification.local.json. Aucun token n''y est enregistre.'

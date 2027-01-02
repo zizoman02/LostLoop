@@ -31,6 +31,9 @@ jobs:
           npm run build
       - name: Provisioner tests
         run: python -m unittest discover -s outils/tests -v
+      - name: PowerShell JSON response regression
+        shell: pwsh
+        run: ./outils/tests/Verifier_ReponsesJson.Tests.ps1
       - name: Compose configuration
         run: docker compose --env-file .env.example config --quiet
       - name: Build Loki with HTTP readiness tooling
