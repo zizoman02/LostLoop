@@ -6,11 +6,11 @@ conserve aussi l’historique Git du dépôt de Zineddine. La branche est
 
 ## Nouvelle récupération
 
-Télécharger `LostLoop.bundle` dans Téléchargements. Avec Git installé,
+Télécharger le bundle sous `D:\LostLoop.bundle`. Avec Git installé,
 ouvrir PowerShell et utiliser un nouveau dossier :
 
 ```powershell
-git clone -b salim/integration-lostloop "$env:USERPROFILE\Downloads\LostLoop.bundle" D:\LostLoop
+git clone -b salim/integration-lostloop "D:\LostLoop.bundle" D:\LostLoop
 cd D:\LostLoop
 git remote set-url origin https://github.com/zizoman02/LostLoop.git
 ```
@@ -31,7 +31,7 @@ Depuis la branche d’intégration sans modifications en attente :
 ```powershell
 cd D:\LostLoop
 git switch salim/integration-lostloop
-git fetch "$env:USERPROFILE\Downloads\LostLoop.bundle" salim/integration-lostloop
+git fetch "D:\LostLoop.bundle" salim/integration-lostloop
 git merge --ff-only FETCH_HEAD
 ```
 

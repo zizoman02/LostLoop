@@ -239,7 +239,7 @@ publication distante n’est considérée comme exécutée avant connexion et su
 Le fichier `docker-compose.images.yml` permet de lancer ces images avec `--no-build` ;
 voir [GUIDE.md](GUIDE.md).
 
-## Arrêter, diagnostiquer et préparer la soutenance
+## Arrêter et diagnostiquer
 
 `docker compose down` conserve les données. `down -v` les efface et ne sert pas à un
 simple redémarrage. En cas de panne : `docker compose ps`, puis

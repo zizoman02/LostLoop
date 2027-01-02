@@ -32,73 +32,52 @@ Les tests Java utilisent H2. Ils vérifient la logique et les contraintes, sans 
 une exécution sur PostgreSQL. Le consommateur a été appelé avec son vrai proxy
 transactionnel ; le test de rejeu ne simule pas une livraison par un broker Kafka réel.
 
-## Vérifications restant à exécuter sur la pile complète
+## Validation sur le PC Windows
 
-Le premier lancement transmis depuis le PC Windows confirme le clonage, la
-construction des huit images applicatives et le démarrage sain des services métier,
-des deux instances Déclarations, de la Gateway, d’Eureka, du Config Server, de Kafka
-et de Keycloak. La tâche de configuration du client web se termine avec le code 0.
+La version fonctionnelle `eb58e8a` a été exécutée sur le PC Windows le 2 janvier
+2027. Les sorties PowerShell reçues et le parcours manuel confirmé établissent les
+résultats suivants :
 
-Ce lancement a révélé un contrôle de santé Loki incorrect : l’image officielle ne
-contient pas `/bin/sh`. Les logs indiquent que Loki a démarré, mais la sonde ne peut
-pas s’exécuter. Le correctif conserve le binaire officiel dans un runtime Alpine
-non privilégié avec wget, et teste réellement `http://127.0.0.1:3100/ready` en forme
-exec. Les sondes du frontend et de Grafana utilisent aussi la boucle locale IPv4.
-Le lancement suivant transmis depuis le PC Windows confirme la construction de
-l’image Loki corrigée et les états sains de Loki, du frontend et de Grafana.
-La sonde wget sur `127.0.0.1:3100/ready` a été exécutée avec succès contre un vrai
-processus Loki 3.7.11 dans l’environnement de travail, hors Docker.
+| Vérification réelle | Résultat constaté |
+| --- | --- |
+| Construction des images | Huit images applicatives et l’image Loki corrigée construites avec Docker |
+| Démarrage complet | Vingt conteneurs durables démarrés ; trois tâches d’initialisation terminées ; deux instances Déclarations présentes |
+| REST, Feign, JWT et autorisations | `Verifier_LostLoop.ps1` réussi, y compris refus 401 anonyme et 403 étudiant sur la décision |
+| Idempotence | Rendez-vous rejoué sans doublon et confirmation répétée sans changement de date |
+| Propagation Kafka | Événement outbox publié, déclarations clôturées et correspondances actives retirées ; résultat PASS du parcours |
+| Métriques, traces et logs | `verifier_observabilite.py` réussi : huit cibles Java, trace Gateway → Matching → Déclarations, logs corrélés et dashboard Grafana |
+| Interface et vraie authentification | Parcours manuel confirmé : connexion Salim, déclarations, correspondance, réclamation, décision du gestionnaire, rendez-vous et remise confirmée |
+| Persistance | `docker compose down`, puis `docker compose up -d --wait` réussis ; déclarations et remise confirmée toujours présentes après reconnexion |
 
-Le collecteur Alloy a ensuite signalé un refus d’accès à son stockage. Dans l’image
-officielle 1.23.0, le parent `/var/lib/alloy` appartient à l’UID 473 avec le mode 770,
-alors que LostLoop exécute le collecteur avec l’UID 10001 pour lire les logs partagés.
-Le correctif monte le même volume `alloy-data` sur `/data` et utilise ce chemin pour
-`--storage.path`. La tâche d’initialisation continue à attribuer ce volume à l’UID
-10001 ; les données et l’exécution sans privilèges sont conservées. La validation
-Compose est exécutée ici ; le redémarrage effectif du collecteur corrigé sur le PC
-Windows est confirmé par les logs : le collecteur démarre et suit les huit fichiers
-des sept applications Java, dont les deux instances Déclarations.
+Les rapports `verification.local.json` et `observability.local.json` sont générés
+sur ce PC après réussite. Ils restent locaux et ne contiennent ni token ni mot de
+passe. Ils ne sont pas remplacés par des résultats préremplis dans les archives.
 
-Le premier parcours métier sur le PC Windows a passé les étapes REST, JWT, droits,
-appels Feign et confirmations idempotentes, puis a expiré lors de l’attente de
-clôture. Les contrôles SQL transmis ensuite montrent l’événement outbox publié et
-les deux déclarations `CLOTURE`. Le script comptait les tableaux JSON comme un
-seul élément sous Windows PowerShell 5.1, y compris une liste vide. Il énumère
-désormais explicitement la réponse JSON avant de compter les correspondances,
-efface un éventuel ancien rapport PASS au démarrage et indique les états observés
-si l’attente expire. La relance complète sur le PC Windows reste à confirmer.
+Les corrections validées concernent le runtime de la sonde Loki, le chemin de
+stockage Alloy accessible à l’UID 10001 et l’énumération des réponses JSON dans le
+test Windows PowerShell 5.1. Elles conservent les volumes et l’exécution non
+privilégiée des collecteurs.
 
-L’environnement dispose de Java, Node et d’un navigateur, mais **pas de moteur Docker**.
-Les images et la pile Compose complète n’y ont donc pas été démarrées. La connexion
-GitHub a été déclinée pour cette demande ; aucune branche n’a été poussée et aucun
-résultat de CI distante n’est présenté comme acquis.
+## Vérifications et publication restantes
 
-Les outils et les jobs sont fournis pour exécuter ces contrôles réellement :
+La CI/CD est configurée dans `.github/workflows/verify.yml`. Sa première exécution
+distante reste à confirmer après publication de la branche. Le pipeline vérifie les
+modules Java, le frontend, les configurations, le parcours Compose, l’observabilité
+et le parcours navigateur automatisé. Les images GHCR ne sont publiées qu’après
+réussite sur `main`.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Initialiser_LostLoop.ps1
-docker compose up --build -d --wait
-powershell -NoProfile -ExecutionPolicy Bypass -File .\outils\Verifier_LostLoop.ps1
-python .\outils\verifier_observabilite.py
-```
+Le parcours navigateur sur la pile réelle a été validé manuellement. Le test
+Playwright réel `frontend/e2e/journey.spec.js` reste à exécuter automatiquement sur
+le PC ou dans la CI ; les quatre tests avec doublures déjà exécutés sont distincts.
+Les mesures p95 et les essais de panne de la pile complète décrits dans `GUIDE.md`
+restent à relever s’ils sont réalisés. Les tests Java de reprise et de circuit
+breaker déjà réussis utilisent un vrai serveur HTTP de test, sans arrêter les
+conteneurs de cette installation.
 
-Après installation de Node 24 et du navigateur Playwright, `npm run test:e2e` dans
-`frontend` ajoute le parcours étudiant/gestionnaire sur le vrai Keycloak et les vraies
-API. La CI exécute aussi ce parcours, puis publie les images seulement après succès.
-
-| Contrôle réel                                                  | Moyen fourni                                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Images, healthchecks et ordre de démarrage                     | Compose, tâches d’initialisation et `docker compose ps`             |
-| Inscription Eureka et routage entre deux instances             | Tableau Eureka et `/api/declarations/instance`                      |
-| REST, JWT, Feign, idempotence et propagation Kafka             | `Verifier_LostLoop.ps1`                                             |
-| Métriques, trace de trois services, logs corrélés et dashboard | `verifier_observabilite.py`                                         |
-| Connexion PKCE et parcours métier dans le navigateur           | Playwright `journey.spec.js`                                        |
-| Persistance et essais de panne                                 | Procédure dans `GUIDE.md`                                      |
-| Objectifs p95                                                  | `mesurer_performance.py`, dix workers, résultats réellement mesurés |
-| CI/CD et images GHCR                                           | Publication de la branche puis exécution de GitHub Actions          |
-
-Les rapports locaux sont écrits uniquement après réussite des contrôles concernés.
-Ils ne constituent pas des résultats préremplis. Les mesures p95 doivent être relevées sur votre installation après cette exécution.
+L’environnement de préparation dispose de Java, Node et d’un navigateur, mais pas
+de moteur Docker. Les validations Docker ci-dessus proviennent du PC Windows.
+Aucune exécution distante de GitHub Actions ni publication GHCR n’est présentée
+comme déjà réussie.
 
 ## Limites du prototype
 
